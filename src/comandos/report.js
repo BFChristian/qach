@@ -2,6 +2,7 @@ import path from 'node:path';
 import { contextoRepo } from '../config.js';
 import { loteActual, leerLote, corridasDeLote, rutaCorrida, rutaLote, guardarLote } from '../lote.js';
 import { lineasReporte, generarAllure } from '../reporte.js';
+import { rel } from '../util/fs.js';
 import { EXIT } from '../salida.js';
 
 export default async function report(ctx) {
@@ -15,7 +16,7 @@ export default async function report(ctx) {
       .map((r) => path.join(rutaCorrida(repo, lote.id, r.id), 'allure-results'));
     const a = generarAllure(repo, dirs, path.join(rutaLote(repo, lote.id), `${lote.jira ?? lote.id}_allure.html`));
     if (a.ok) {
-      lote.allure = path.relative(repo.raiz, a.ruta);
+      lote.allure = rel(repo.raiz, a.ruta);
       guardarLote(repo, lote);
     } else lineas.push(`Allure: ${a.motivo}`);
   }

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { repoTemporal, qach, texto, FIXTURES, gitStatus } from '../helpers.js';
 import { EXIT } from '../../src/salida.js';
+import { vivo } from '../../src/util/proc.js';
 
 const RUNNER = path.join(FIXTURES, 'runner-falso.js');
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -143,14 +144,37 @@ test('cancelación: solo la corrida pedida, y la evidencia de otras queda intact
   const c = await qach(dir, ['cancel', id]);
   assert.equal(c.codigo, EXIT.OK, texto(c));
   const lote = await esperarFinLote(dir);
-  assert.equal(corridas(dir, lote.id)[0].estado, 'cancelado');
-  assert.match(fs.readFileSync(marcas, 'utf8'), new RegExp(`cancelado ${id}`));
+  const cancelada = corridas(dir, lote.id)[0];
+  assert.equal(cancelada.estado, 'cancelado');
+  if (process.platform === 'win32') {
+    // Windows no tiene SIGTERM: taskkill /T /F corta el árbol sin que el runner llegue a marcar nada.
+    assert.ok(!vivo(cancelada.pid), `el proceso ${cancelada.pid} sigue vivo`);
+    assert.doesNotMatch(fs.readFileSync(marcas, 'utf8'), new RegExp(`fin ${id}`));
+  } else assert.match(fs.readFileSync(marcas, 'utf8'), new RegExp(`cancelado ${id}`));
   assert.equal(corridas(dir, primero.id)[0].estado, 'ok');
+});
+
+test('target por un script envoltorio con espacios en la ruta (como npx.cmd en Windows): argumentos intactos y salida capturada', async () => {
+  const { dir } = await preparar();
+  const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'qach bin '));
+  const script = process.platform === 'win32' ? path.join(carpeta, 'falso.cmd') : path.join(carpeta, 'falso');
+  if (process.platform === 'win32') fs.writeFileSync(script, `@echo off\r\nnode "${RUNNER}" %*\r\n`);
+  else fs.writeFileSync(script, `#!/bin/sh\nexec node "${RUNNER}" "$@"\n`, { mode: 0o755 });
+  await qach(dir, ['config', 'set', 'targets.browserstack.comando', `"${script}" {spec} --bs --tags "@smoke and not @wip"`]);
+  await planYLanzar(dir, 'transferencia', 'bs', envBase({ FALSO_MS: '50' }));
+  const lote = await esperarFinLote(dir);
+  const [c] = corridas(dir, lote.id);
+  const log = fs.readFileSync(path.join(dir, '.qach/runs', lote.id, c.id, 'run.log'), 'utf8');
+  assert.equal(c.estado, 'ok', log);
+  assert.match(log, /Args: \["test\/features\/pagos\/transferencia\.feature","--bs","--tags","@smoke and not @wip"\]/);
+  assert.match(texto(await qach(dir, ['report'])), /build https:\/\/automate\.browserstack\.com/);
 });
 
 test('ceremonia previa que falla: código 3 y no se lanza nada', async () => {
   const { dir } = await preparar();
-  await qach(dir, ['config', 'set', 'ceremonia', '[{"nombre":"VPN","comando":"echo sin VPN; exit 1","ayuda":"Conectá la VPN"}]']);
+  // Comando válido en sh y en cmd (Windows corre la ceremonia con cmd, como npm).
+  const falla = `node -e \\"console.log('sin VPN'); process.exit(1)\\"`;
+  await qach(dir, ['config', 'set', 'ceremonia', `[{"nombre":"VPN","comando":"${falla}","ayuda":"Conectá la VPN"}]`]);
   const plan = await qach(dir, ['run', 'alta cliente', '--target', 'local', '--app', 'default', '--dry-run']);
   assert.match(texto(plan), /Ceremonia al lanzar: VPN/);
   const id = /Plan (p-[0-9a-f]+)/.exec(texto(plan))[1];

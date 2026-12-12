@@ -73,9 +73,17 @@ export function tokenizarComando(cmd) {
   return out;
 }
 
-// Para mostrar un comando de forma copiable.
-export const citarArg = (a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${String(a).replace(/'/g, "'\\''")}'`);
-export const mostrarComando = (argv) => argv.map(citarArg).join(' ');
+// Para mostrar un comando de forma copiable. En Windows, las rutas con \ van sin comillas y, si hacen falta, dobles
+// (las simples no agrupan en cmd).
+export const citarArg = (a, plataforma = process.platform) =>
+  plataforma === 'win32'
+    ? /^[\w@%+=:,./\\-]+$/.test(a)
+      ? a
+      : `"${String(a).replace(/"/g, '\\"')}"`
+    : /^[\w@%+=:,./-]+$/.test(a)
+      ? a
+      : `'${String(a).replace(/'/g, "'\\''")}'`;
+export const mostrarComando = (argv, plataforma = process.platform) => argv.map((a) => citarArg(a, plataforma)).join(' ');
 
 // Reemplaza {clave} en una plantilla.
 export const rellenar = (plantilla, valores) =>

@@ -90,15 +90,37 @@ export const TOOLS_JIRA = [
 ];
 export const TOOLS_ANALIZAR = ['getJiraIssue', 'searchJiraIssuesUsingJql', 'getJiraIssueRemoteIssueLinks', 'searchConfluenceUsingCql', 'getConfluencePage'];
 
+// El script al que lleva un comando del PATH. En macOS y Linux npm link deja un symlink; en Windows, shims
+// (qach.cmd, qach.ps1 y uno de sh) que llaman a node con "<carpeta>\node_modules\<paquete>\bin\qach.js".
+export function destinoComando(encontrado) {
+  const real = (p) => {
+    try {
+      return fs.realpathSync(p);
+    } catch {
+      return null;
+    }
+  };
+  let texto = '';
+  try {
+    if (fs.statSync(encontrado).size < 10000) texto = fs.readFileSync(encontrado, 'utf8');
+  } catch {
+    /* no se pudo leer: queda solo la ruta */
+  }
+  const m = /node_modules[\\/][^"'\s]+?\.[cm]?js/.exec(texto);
+  return [real(encontrado), m ? real(path.join(path.dirname(encontrado), m[0])) : null].filter(Boolean);
+}
+
 // Cómo invocan los agentes al CLI: "qach" si está en el PATH y apunta a este kit; si no, node + ruta absoluta.
 export function comandoQach(kitDir, env = process.env) {
   if (env.QACH_CMD) return env.QACH_CMD;
   const bin = path.join(kitDir, 'bin', 'qach.js');
   const r = ejecutarSync(process.platform === 'win32' ? 'where' : 'which', ['qach']);
   if (r.codigo === 0) {
-    const encontrado = r.stdout.split('\n')[0].trim();
+    const igual = process.platform === 'win32' ? (a, b) => a.toLowerCase() === b.toLowerCase() : (a, b) => a === b;
     try {
-      if (fs.realpathSync(encontrado) === fs.realpathSync(bin)) return 'qach';
+      const real = fs.realpathSync(bin);
+      const encontrados = r.stdout.split('\n').map((l) => l.trim()).filter(Boolean);
+      if (encontrados.some((e) => destinoComando(e).some((d) => igual(d, real)))) return 'qach';
     } catch {
       /* sigue */
     }

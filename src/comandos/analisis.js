@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { contextoRepo } from '../config.js';
-import { leerTexto, escribirTexto, existe } from '../util/fs.js';
+import { leerTexto, escribirTexto, existe, rel } from '../util/fs.js';
 import { EXIT, errorUso } from '../salida.js';
 
 const MAX = 200;
@@ -20,7 +20,7 @@ export default async function analisis(ctx) {
     const n = texto.split('\n').length;
     if (n > MAX) throw errorUso(`El análisis tiene ${n} líneas; el máximo es ${MAX}. Resumí: lo que importa para probar.`);
     escribirTexto(ruta, `${texto}\n`);
-    return { codigo: EXIT.OK, lineas: [`Análisis de ${key.toUpperCase()} guardado (${n} líneas) en ${path.relative(repo.raiz, ruta)}.`] };
+    return { codigo: EXIT.OK, lineas: [`Análisis de ${key.toUpperCase()} guardado (${n} líneas) en ${rel(repo.raiz, ruta)}.`] };
   }
   if (accion === 'mostrar') {
     if (!key) throw errorUso('Uso: qach analisis mostrar <KEY>');

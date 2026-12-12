@@ -7,7 +7,7 @@ import { conLock, leerLote, guardarLote, corridasDeLote, leerCorrida, guardarCor
 import { resumirCorrida, estadoFinal, registrarHistorial } from '../resumen.js';
 import { notificar } from '../notificar.js';
 import { asegurarDir, existe, escribirJson, borrar } from '../util/fs.js';
-import { vivo, matarGrupo } from '../util/proc.js';
+import { vivo, matarGrupo, paraSpawn } from '../util/proc.js';
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -83,12 +83,16 @@ export async function supervisar(repo, loteId, { env = process.env } = {}) {
     const fd = fs.openSync(path.join(dir, 'run.log'), 'a');
     let hijo;
     try {
-      hijo = spawn(r.argv[0], r.argv.slice(1), {
+      const envHijo = { ...env, ...r.env };
+      const { cmd, args, opciones } = paraSpawn(r.argv, { env: envHijo });
+      hijo = spawn(cmd, args, {
         cwd: repo.raiz,
-        detached: true,
-        env: { ...env, ...r.env },
+        // POSIX: grupo de procesos propio para cancelarlo entero. Windows: sin detached, porque un hijo desacoplado
+        // lanzado por cmd.exe pierde la salida; para cancelar alcanza con taskkill /T sobre el árbol.
+        detached: process.platform !== 'win32',
+        env: envHijo,
         stdio: ['ignore', fd, fd],
-        shell: process.platform === 'win32',
+        ...opciones,
       });
     } catch (e) {
       fs.closeSync(fd);

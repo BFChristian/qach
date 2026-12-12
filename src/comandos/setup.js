@@ -11,6 +11,9 @@ const ALIAS_CLAUDE = { read: ['Read'], search: ['Grep', 'Glob'], edit: ['Edit', 
 
 const listaYaml = (arr) => `[${arr.map((x) => `'${String(x).replace(/'/g, "''")}'`).join(', ')}]`;
 
+// Con core.autocrlf (Git para Windows) el kit queda con CRLF: lo instalado sale siempre con LF.
+const leerLf = (p) => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
+
 function separar(texto) {
   const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(texto);
   return m ? { frente: m[1].split('\n'), cuerpo: m[2] } : { frente: [], cuerpo: texto };
@@ -58,8 +61,7 @@ function copiarSkill(origen, destino, v, escritos) {
     if (ent.isDirectory()) copiarSkill(o, d, v, escritos);
     else {
       // bug.md tiene sus propios {{campos}}: solo se reemplaza {{QACH}}.
-      const t = fs.readFileSync(o, 'utf8');
-      escribirTexto(d, ent.name.endsWith('.md') ? t.replaceAll('{{QACH}}', 'qach') : t);
+      escribirTexto(d, ent.name.endsWith('.md') ? leerLf(o).replaceAll('{{QACH}}', 'qach') : fs.readFileSync(o));
       escritos.push(d);
     }
   }
@@ -77,7 +79,7 @@ function quitarInstalado(manifiesto, conservar = new Set()) {
 
 export default async function setup(ctx) {
   const p = rutasPerfil(ctx.env);
-  const casa = (x) => x.replace(p.home, '~');
+  const casa = (x) => x.replace(p.home, '~').split(path.sep).join('/');
   const previo = leerJson(p.manifiesto);
   const humo = RESTOS_HUMO(p).filter(existe);
   for (const r of humo) borrar(r);
@@ -112,7 +114,7 @@ export default async function setup(ctx) {
   const carpetas = [];
 
   for (const f of plantillas) {
-    const plantilla = fs.readFileSync(path.join(kit, 'plantillas', 'copilot', f), 'utf8');
+    const plantilla = leerLf(path.join(kit, 'plantillas', 'copilot', f));
     const destino = path.join(p.copilotAgentes, f);
     escribirTexto(destino, reemplazos(plantilla, v));
     archivos.push(destino);

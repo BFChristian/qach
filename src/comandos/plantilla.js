@@ -1,8 +1,7 @@
 // qach plantilla [lista] | mostrar <nombre> | set <nombre> (stdin) | reset <nombre>
-import path from 'node:path';
 import { contextoRepo } from '../config.js';
 import { PLANTILLAS, leerPlantilla, rutaPlantillaRepo } from '../plantillas.js';
-import { escribirTexto, borrar, existe } from '../util/fs.js';
+import { escribirTexto, borrar, existe, rel } from '../util/fs.js';
 import { EXIT, errorUso } from '../salida.js';
 
 export default async function plantilla(ctx) {
@@ -28,7 +27,7 @@ export default async function plantilla(ctx) {
     if (!texto) throw errorUso('qach plantilla set lee el texto por stdin y llegó vacío.');
     escribirTexto(rutaPlantillaRepo(repo, nombre), `${texto}\n`);
     const aviso = ['bug', 'test-plan'].includes(nombre) && !/\{\{\w+\}\}/.test(texto) ? ' Ojo: no tiene {{campos}}, así que el CLI no va a completar nada.' : '';
-    return { codigo: EXIT.OK, lineas: [`Plantilla ${nombre} del equipo guardada en ${path.relative(repo.raiz, rutaPlantillaRepo(repo, nombre))}.${aviso}`] };
+    return { codigo: EXIT.OK, lineas: [`Plantilla ${nombre} del equipo guardada en ${rel(repo.raiz, rutaPlantillaRepo(repo, nombre))}.${aviso}`] };
   }
   if (accion === 'reset') {
     borrar(rutaPlantillaRepo(repo, nombre));

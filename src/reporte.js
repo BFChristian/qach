@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { leerLote, guardarLote, corridasDeLote, rutaLote, rutaCorrida } from './lote.js';
-import { leerJson, escribirTexto, existe, asegurarDir, borrar } from './util/fs.js';
+import { leerJson, escribirTexto, existe, asegurarDir, borrar, rel } from './util/fs.js';
 import { ejecutarShellSync } from './util/proc.js';
 import { notificar } from './notificar.js';
 import { esFalla } from './allure.js';
@@ -64,7 +64,7 @@ export async function finalizarLote(repo, loteId, { env = process.env } = {}) {
   const dirs = corridas.map((r) => path.join(rutaCorrida(repo, loteId, r.id), 'allure-results'));
   const allure = generarAllure(repo, dirs, path.join(rutaLote(repo, loteId), `${nombre}_allure.html`));
   if (allure.ok) {
-    lote.allure = path.relative(repo.raiz, allure.ruta);
+    lote.allure = rel(repo.raiz, allure.ruta);
     guardarLote(repo, lote);
   }
   if (lote.jira) {

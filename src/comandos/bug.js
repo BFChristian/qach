@@ -2,7 +2,7 @@
 import path from 'node:path';
 import { contextoRepo } from '../config.js';
 import { corridaPedida, rutaCorrida } from '../lote.js';
-import { leerJson, leerTexto, escribirTexto } from '../util/fs.js';
+import { leerJson, leerTexto, escribirTexto, rel } from '../util/fs.js';
 import { parsearFeature, variantes } from '../gherkin.js';
 import { normalizar, fechaCorta, sello, slug, rellenar } from '../util/texto.js';
 import { EXIT } from '../salida.js';
@@ -44,7 +44,7 @@ export default async function bug(ctx) {
     actual: `- Falla en el paso: ${esc.paso ?? '(sin dato)'}\n- Error: ${esc.mensaje || '(sin mensaje)'}`,
     causa: esc.causa ?? 'Causa desconocida',
     frecuencia: `${esc.intentos.length} intento(s): ${esc.intentos.join(' → ')}`,
-    evidencia: [resumen.buildUrl ? `- Build: ${resumen.buildUrl}` : `- Build: ${r.build ?? '-'}`, `- Corrida qach: ${r.id} (lote ${r.lote})`, ...(esc.capturas ?? []).slice(0, 3).map((c) => `- Captura: ${path.relative(repo.raiz, c)}`)].join('\n'),
+    evidencia: [resumen.buildUrl ? `- Build: ${resumen.buildUrl}` : `- Build: ${r.build ?? '-'}`, `- Corrida qach: ${r.id} (lote ${r.lote})`, ...(esc.capturas ?? []).slice(0, 3).map((c) => `- Captura: ${rel(repo.raiz, c)}`)].join('\n'),
   };
   const texto = rellenar(plantilla, datos);
   const destino = path.join(repo.rutas.jira, 'bugs', `${sello()}-${slug(esc.nombre)}.md`);
@@ -52,6 +52,6 @@ export default async function bug(ctx) {
   return {
     codigo: EXIT.OK,
     completo: true,
-    lineas: [`Borrador en ${path.relative(repo.raiz, destino)}. Ajustá título y resumen; crealo en Jira solo con el sí del usuario.`, '---', ...texto.trimEnd().split('\n')],
+    lineas: [`Borrador en ${rel(repo.raiz, destino)}. Ajustá título y resumen; crealo en Jira solo con el sí del usuario.`, '---', ...texto.trimEnd().split('\n')],
   };
 }

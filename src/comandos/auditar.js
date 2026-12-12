@@ -4,7 +4,7 @@ import path from 'node:path';
 import { contextoRepo, leerEstado, guardarEstado } from '../config.js';
 import { analizar, resumenHallazgos, REGLAS } from '../auditoria/reglas.js';
 import { archivosDesde, head } from '../util/git.js';
-import { escribirTexto, escribirJson, leerTexto } from '../util/fs.js';
+import { escribirTexto, escribirJson, leerTexto, rel } from '../util/fs.js';
 import { sello, fechaCorta } from '../util/texto.js';
 import { EXIT, QachError } from '../salida.js';
 
@@ -18,7 +18,7 @@ export default async function auditar(ctx) {
     const actual = leerTexto(estado.ultimaAuditoria, '');
     const marca = '_Pendiente: normas que no se pueden chequear con reglas (nombres, diseño de escenarios, reutilización, datos)._';
     escribirTexto(estado.ultimaAuditoria, actual.includes(marca) ? actual.replace(marca, criterio) : `${actual}\n${criterio}\n`);
-    return { codigo: EXIT.OK, lineas: [`Criterio agregado a ${path.relative(repo.raiz, estado.ultimaAuditoria)}.`] };
+    return { codigo: EXIT.OK, lineas: [`Criterio agregado a ${rel(repo.raiz, estado.ultimaAuditoria)}.`] };
   }
   let alcance = null;
   let descripcion = 'repo completo';
@@ -62,7 +62,7 @@ export default async function auditar(ctx) {
     `Por regla: ${Object.entries(r.porRegla).map(([k, n]) => `${k} ${n}`).join(' · ') || 'sin hallazgos'}`,
     ...r.lineas,
     ...(r.resto ? [`… y ${r.resto} más en el informe`] : []),
-    `Informe: ${path.relative(repo.raiz, base)}.md (la sección de criterio la completa qach-revisar)`,
+    `Informe: ${rel(repo.raiz, base)}.md (la sección de criterio la completa qach-revisar)`,
   ];
   return { codigo: r.errores ? EXIT.FALLA : EXIT.OK, lineas };
 }

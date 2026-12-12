@@ -23,6 +23,7 @@ process.on('SIGTERM', () => {
   process.exit(143);
 });
 console.log(`Runner falso · app ${process.env.APP_VERSION ?? '-'} · build ${process.env.QACH_BUILD}`);
+console.log(`Args: ${JSON.stringify(args)}`);
 if (args.includes('--bs')) console.log('BrowserStack build: https://automate.browserstack.com/dashboard/v2/builds/abc123def');
 await new Promise((r) => setTimeout(r, ms));
 

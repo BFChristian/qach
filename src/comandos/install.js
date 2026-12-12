@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { contextoRepo, guardarConfig, mezclar, DEFAULTS, leerEstado, guardarEstado } from '../config.js';
 import { detectar, preguntasPendientes, preguntasOpcionales } from '../detectar.js';
-import { existe, asegurarDir, leerTexto, escribirTexto, escribirJson } from '../util/fs.js';
+import { existe, asegurarDir, leerTexto, escribirTexto, escribirJson, rel } from '../util/fs.js';
 import { agregarExclusiones } from '../util/git.js';
 import { EXIT } from '../salida.js';
 
@@ -73,7 +73,7 @@ export default async function install(ctx) {
   for (const [destino, contenido] of archivos) {
     if (!existe(destino)) {
       escribirTexto(destino, contenido);
-      cambios.push(`creado ${path.relative(repo.raiz, destino)}`);
+      cambios.push(`creado ${rel(repo.raiz, destino)}`);
     }
   }
   if (!existe(repo.rutas.titulos)) {

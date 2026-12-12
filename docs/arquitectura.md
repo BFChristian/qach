@@ -60,6 +60,11 @@ VS Code (Copilot)                         Perfil del usuario              Repo d
 
 **Cancelar** escribe una marca, y el supervisor manda SIGTERM al grupo de procesos registrado. Nunca se mata un proceso que no lanzó qach.
 
+**En Windows:**
+- El comando de la corrida se lanza sin `shell: true`: los `.exe` van directo y los `.cmd`/`.bat` (`npx`, `npm`) por `cmd.exe`, citando cada argumento (`util/proc.js`, `paraSpawn`).
+- La corrida no va desacoplada (un hijo desacoplado lanzado por `cmd.exe` pierde la salida), y cancelar usa `taskkill /T /F` sobre su árbol: no hay SIGTERM, así que el runner no alcanza a limpiar.
+- La ceremonia previa y `validar.comandos` corren en `cmd.exe`, como los scripts de npm.
+
 ## Confs envoltorio
 `config/.qach-r-1a2b.wdio.bs.conf.ts` importa la conf original y solo sobreescribe:
 - el `outputDir` del reporter de Allure, para que cada corrida tenga sus resultados;

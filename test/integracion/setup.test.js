@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { repoTemporal, qach, texto, homeTemporal, gitStatus } from '../helpers.js';
 import { EXIT } from '../../src/salida.js';
+import { KIT_DIR } from '../../src/cli.js';
+import setup from '../../src/comandos/setup.js';
 
 const leer = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 const frente = (t) => Object.fromEntries(/^---\n([\s\S]*?)\n---/.exec(t)[1].split('\n').map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 1).trim()]));
@@ -128,4 +130,30 @@ test('setup sin qach en el PATH: una sola nota por agente con el comando real', 
   assert.match(t, /\n---\n> En esta máquina `qach` no está en el PATH: en la terminal usá `node "\/kit\/bin\/qach\.js"`/);
   assert.match(t, /`qach validar --changed`/);
   assert.doesNotMatch(leer(home, '.copilot/skills/qach-ejecucion/SKILL.md'), /\/kit\//);
+});
+
+test('setup con el kit en CRLF (git con core.autocrlf en Windows): instala con LF y con la nota del PATH', async () => {
+  const kit = homeTemporal();
+  for (const x of ['plantillas', 'skills', 'modelos.json', 'package.json']) fs.cpSync(path.join(KIT_DIR, x), path.join(kit, x), { recursive: true });
+  const aCrlf = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) aCrlf(p);
+      else if (e.name.endsWith('.md')) fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/\r?\n/g, '\r\n'));
+    }
+  };
+  aCrlf(kit);
+  const home = homeTemporal();
+  const env = { ...process.env, QACH_HOME: home, QACH_VSCODE_USER: path.join(home, 'nada'), QACH_CMD: 'node "/kit/bin/qach.js"' };
+  const r = await setup({ cwd: repoTemporal('generico'), env, args: [], flags: {}, kitDir: kit, ahora: () => new Date() });
+  assert.equal(r.codigo, EXIT.OK, r.lineas.join('\n'));
+  for (const a of fs.readdirSync(path.join(home, '.copilot/agents'))) {
+    const t = leer(home, '.copilot/agents', a);
+    assert.doesNotMatch(t, /\r/, a);
+    assert.match(t, /\n---\n> En esta máquina `qach` no está en el PATH/, a);
+    assert.equal(frente(t).name, a.replace('.agent.md', ''));
+  }
+  const skill = leer(home, '.copilot/skills/qach-bugs/SKILL.md');
+  assert.doesNotMatch(skill, /\r/);
+  assert.equal(frente(skill).name, 'qach-bugs');
 });

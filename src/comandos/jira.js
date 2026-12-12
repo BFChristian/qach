@@ -8,7 +8,7 @@ import { loteActual, corridasDeLote, rutaCorrida, conLock, leerLote, guardarLote
 import { apilarResumen, regenerarTexto, leerDatos, rutaDatos, rutaTexto, generarAllureIssue } from '../jira/apilar.js';
 import { renderizar } from '../jira/render.js';
 import { fusionar } from '../jira/fusionar.js';
-import { leerJson, escribirJson, escribirTexto, leerTexto, existe } from '../util/fs.js';
+import { leerJson, escribirJson, escribirTexto, leerTexto, existe, rel } from '../util/fs.js';
 import { rama } from '../util/git.js';
 import { ejecutarSync } from '../util/proc.js';
 import { EXIT, errorPreguntar, errorUso } from '../salida.js';
@@ -89,7 +89,7 @@ export default async function jira(ctx) {
       completo: true,
       lineas: [
         `Fusión para ${key}: ${r.reemplazadas.length} reemplazadas · ${r.agregadas.length} agregadas · ${r.conservadas.length} sin tocar · el resto del texto queda igual.`,
-        `Guardado en ${path.relative(repo.raiz, destino)}. Mostralo y pedí el sí antes de editar el issue; después: qach jira ${key} --aplicado`,
+        `Guardado en ${rel(repo.raiz, destino)}. Mostralo y pedí el sí antes de editar el issue; después: qach jira ${key} --aplicado`,
         '---',
         ...r.texto.trimEnd().split('\n'),
       ],
@@ -99,8 +99,8 @@ export default async function jira(ctx) {
   const pendientes = titulosPendientes(repo, datos);
   const lineas = [
     ...avisos,
-    `Texto de ${key}: ${Object.keys(datos.features).length} features · ${path.relative(repo.raiz, rutaTexto(repo, key))}`,
-    `Adjuntar a mano: ${existe(path.join(repo.rutas.jira, `${key}_allure.html`)) ? path.relative(repo.raiz, path.join(repo.rutas.jira, `${key}_allure.html`)) : `${key}_allure.html (se genera al terminar el lote si el repo tiene Allure)`}`,
+    `Texto de ${key}: ${Object.keys(datos.features).length} features · ${rel(repo.raiz, rutaTexto(repo, key))}`,
+    `Adjuntar a mano: ${existe(path.join(repo.rutas.jira, `${key}_allure.html`)) ? rel(repo.raiz, path.join(repo.rutas.jira, `${key}_allure.html`)) : `${key}_allure.html (se genera al terminar el lote si el repo tiene Allure)`}`,
   ];
   if (pendientes.length) lineas.push(`Títulos sin traducir: ${pendientes.length} → qach titulos pendientes ${key}`);
   if (ctx.flags.copiar) lineas.push(copiarPortapapeles(texto) ? 'Copiado al portapapeles.' : 'No pude copiar al portapapeles: usá --mostrar.');

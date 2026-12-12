@@ -2,7 +2,7 @@
 import path from 'node:path';
 import { contextoRepo } from '../config.js';
 import { corridaPedida, rutaCorrida, conLock, leerLote, guardarLote } from '../lote.js';
-import { leerJson } from '../util/fs.js';
+import { leerJson, rel } from '../util/fs.js';
 import { EXIT, QachError } from '../salida.js';
 
 export default async function capturas(ctx) {
@@ -24,6 +24,6 @@ export default async function capturas(ctx) {
   });
   return {
     codigo: EXIT.OK,
-    lineas: [...elegidas.lista.map((c) => `${c.escenario}: ${path.relative(repo.raiz, c.ruta)}`), `Capturas restantes en el lote: ${elegidas.restantes}`],
+    lineas: [...elegidas.lista.map((c) => `${c.escenario}: ${rel(repo.raiz, c.ruta)}`), `Capturas restantes en el lote: ${elegidas.restantes}`],
   };
 }
