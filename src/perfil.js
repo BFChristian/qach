@@ -1,0 +1,111 @@
+// Todo lo que vive en el perfil del usuario (no en el repo): agentes, skills, modelos y detección del MCP de Jira.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { leerJson, leerJsonc, existe } from './util/fs.js';
+import { ejecutarSync } from './util/proc.js';
+
+export function rutasPerfil(env = process.env) {
+  const home = env.QACH_HOME || os.homedir();
+  const config = path.join(home, '.config', 'qach');
+  return {
+    home,
+    copilotAgentes: path.join(home, '.copilot', 'agents'),
+    copilotSkills: path.join(home, '.copilot', 'skills'),
+    claudeAgentes: path.join(home, '.claude', 'agents'),
+    claudeSkills: path.join(home, '.claude', 'skills'),
+    config,
+    manifiesto: path.join(config, 'instalado.json'),
+    modelos: path.join(config, 'modelos.json'),
+  };
+}
+
+export const NIVELES = ['barato', 'medio', 'codigo'];
+
+// modelos.json del kit + override del usuario (~/.config/qach/modelos.json).
+export function cargarModelos(kitDir, env = process.env) {
+  const kit = leerJson(path.join(kitDir, 'modelos.json'), { niveles: {}, claude: {} });
+  const usuario = leerJson(rutasPerfil(env).modelos, {});
+  const niveles = { ...kit.niveles };
+  const origen = Object.fromEntries(Object.keys(niveles).map((n) => [n, 'kit']));
+  for (const [n, lista] of Object.entries(usuario.niveles ?? {})) {
+    if (Array.isArray(lista) && lista.length) {
+      niveles[n] = lista;
+      origen[n] = 'usuario';
+    }
+  }
+  return { niveles, claude: { ...kit.claude, ...(usuario.claude ?? {}) }, origen };
+}
+
+export function conSufijoCopilot(m) {
+  return /\(copilot\)\s*$/i.test(m) ? m.trim() : `${m.trim()} (copilot)`;
+}
+
+function carpetasVscode(env) {
+  if (env.QACH_VSCODE_USER) return [env.QACH_VSCODE_USER];
+  const home = env.QACH_HOME || os.homedir();
+  const bases =
+    process.platform === 'darwin'
+      ? [path.join(home, 'Library', 'Application Support')]
+      : process.platform === 'win32'
+        ? [env.APPDATA ?? path.join(home, 'AppData', 'Roaming')]
+        : [path.join(home, '.config')];
+  return bases.flatMap((b) => ['Code', 'Code - Insiders'].map((v) => path.join(b, v, 'User')));
+}
+
+// Busca un servidor MCP de Atlassian/Jira en el mcp.json de usuario o del workspace (solo lectura).
+export function detectarMcpJira(env, cwd) {
+  const forzado = env.QACH_MCP_JIRA;
+  if (forzado === 'no') return null;
+  if (forzado) return { servidor: forzado, origen: 'forzado' };
+  const candidatos = [];
+  for (const dir of carpetasVscode(env)) {
+    candidatos.push({ archivo: path.join(dir, 'mcp.json'), clave: 'servers' });
+    candidatos.push({ archivo: path.join(dir, 'settings.json'), clave: 'mcp' });
+  }
+  if (cwd) candidatos.push({ archivo: path.join(cwd, '.vscode', 'mcp.json'), clave: 'servers' });
+  for (const { archivo, clave } of candidatos) {
+    if (!existe(archivo)) continue;
+    const json = leerJsonc(archivo, {});
+    const servidores = clave === 'mcp' ? json?.mcp?.servers : json?.servers;
+    for (const [nombre, def] of Object.entries(servidores ?? {})) {
+      if (/atlassian|jira/i.test(nombre) || /atlassian|jira/i.test(JSON.stringify(def ?? {}))) return { servidor: nombre, origen: archivo };
+    }
+  }
+  return null;
+}
+
+// Tools del MCP de Atlassian por agente (mínimo necesario). qach-analizar solo lee; qach-jira escribe con el sí del usuario.
+export const TOOLS_JIRA = [
+  'getJiraIssue',
+  'searchJiraIssuesUsingJql',
+  'editJiraIssue',
+  'createJiraIssue',
+  'addCommentToJiraIssue',
+  'createIssueLink',
+  'getIssueLinkTypes',
+  'getJiraIssueTypeMetaWithFields',
+  'getJiraProjectIssueTypesMetadata',
+  'getVisibleJiraProjects',
+];
+export const TOOLS_ANALIZAR = ['getJiraIssue', 'searchJiraIssuesUsingJql', 'getJiraIssueRemoteIssueLinks', 'searchConfluenceUsingCql', 'getConfluencePage'];
+
+// Cómo invocan los agentes al CLI: "qach" si está en el PATH y apunta a este kit; si no, node + ruta absoluta.
+export function comandoQach(kitDir, env = process.env) {
+  if (env.QACH_CMD) return env.QACH_CMD;
+  const bin = path.join(kitDir, 'bin', 'qach.js');
+  const r = ejecutarSync(process.platform === 'win32' ? 'where' : 'which', ['qach']);
+  if (r.codigo === 0) {
+    const encontrado = r.stdout.split('\n')[0].trim();
+    try {
+      if (fs.realpathSync(encontrado) === fs.realpathSync(bin)) return 'qach';
+    } catch {
+      /* sigue */
+    }
+  }
+  return `node "${bin}"`;
+}
+
+export function versionKit(kitDir) {
+  return leerJson(path.join(kitDir, 'package.json'), {}).version ?? '0.0.0';
+}

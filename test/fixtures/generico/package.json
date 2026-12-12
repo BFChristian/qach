@@ -1,0 +1,5 @@
+{
+  "name": "fixture-generico",
+  "private": true,
+  "scripts": { "test": "node --test" }
+}
