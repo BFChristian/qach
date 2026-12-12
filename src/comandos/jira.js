@@ -1,6 +1,8 @@
 // qach jira <KEY>                 → asocia el issue al lote (una vez), apila sus corridas y regenera el texto
 // qach jira <KEY> --fusionar <archivo|->  → fusiona con la descripción actual del issue (stdin con -)
-// qach jira <KEY> --aplicado      → marca que la descripción ya se actualizó en Jira
+// qach jira <KEY> --permiso <accountId>  → ¿se puede editar? Solo lo que creó el usuario (0 editable · 1 ajeno)
+// qach jira <KEY> --comentario    → la evidencia como comentario, para los issues ajenos
+// qach jira <KEY> --aplicado      → marca que la evidencia ya quedó en Jira
 // qach jira <KEY> --mostrar | --copiar
 import path from 'node:path';
 import { contextoRepo } from '../config.js';
@@ -11,7 +13,31 @@ import { fusionar } from '../jira/fusionar.js';
 import { leerJson, escribirJson, escribirTexto, leerTexto, existe, rel } from '../util/fs.js';
 import { rama } from '../util/git.js';
 import { ejecutarSync } from '../util/proc.js';
+import { fechaCorta, horaCorta } from '../util/texto.js';
 import { EXIT, errorPreguntar, errorUso } from '../salida.js';
+
+const rutaPermisos = (repo) => path.join(repo.rutas.jira, 'permisos.json');
+
+// Solo se edita lo que creó el usuario, a mano o con qach (el MCP usa su cuenta). Lo ajeno, como la historia
+// funcional que escribió producto, solo recibe comentarios. Ninguna tool filtra por issue: lo decide el CLI.
+function permiso(repo, key, ctx) {
+  const creador = typeof ctx.flags.permiso === 'string' ? ctx.flags.permiso.trim() : '';
+  if (!creador) throw errorUso(`Uso: qach jira ${key} --permiso <accountId del creador> (campo creator de getJiraIssue)`);
+  const cuenta = repo.config.jira.cuenta;
+  if (!cuenta) throw errorPreguntar(['¿Cuál es tu accountId de Jira? Con MCP sale de atlassianUserInfo → qach config set jira.cuenta <accountId>']);
+  const editable = creador === cuenta;
+  const permisos = leerJson(rutaPermisos(repo), {});
+  permisos[key] = { creador, editable, fecha: ctx.ahora().toISOString() };
+  escribirJson(rutaPermisos(repo), permisos);
+  if (editable) return { codigo: EXIT.OK, lineas: [`Editable: ${key} lo creaste vos. Se edita solo con el sí del usuario sobre el texto exacto.`] };
+  return {
+    codigo: EXIT.FALLA,
+    lineas: [
+      `Ajeno: ${key} lo creó otra persona → no se edita (ni descripción ni campos). Solo comentarios, con el sí del usuario.`,
+      `Evidencia: qach jira ${key} --comentario → sí → addCommentToJiraIssue → qach jira ${key} --aplicado`,
+    ],
+  };
+}
 
 function copiarPortapapeles(texto) {
   const opciones = process.platform === 'darwin' ? [['pbcopy', []]] : process.platform === 'win32' ? [['clip', []]] : [['wl-copy', []], ['xclip', ['-selection', 'clipboard']]];
@@ -40,11 +66,13 @@ export default async function jira(ctx) {
   key = key.toUpperCase();
   if (!new RegExp(`^${repo.config.jira.patronKey}$`).test(key)) throw errorUso(`"${key}" no parece una key de Jira (patrón ${repo.config.jira.patronKey}).`);
 
+  if (ctx.flags.permiso !== undefined) return permiso(repo, key, ctx);
+
   if (ctx.flags.aplicado) {
     const datos = leerDatos(repo, key);
     datos.ultimaAplicacion = ctx.ahora().toISOString();
     escribirJson(rutaDatos(repo, key), datos);
-    return { codigo: EXIT.OK, lineas: [`Marcado: la descripción de ${key} quedó actualizada en Jira.`] };
+    return { codigo: EXIT.OK, lineas: [`Marcado: la evidencia de ${key} quedó en Jira.`] };
   }
 
   // Asociar el issue al lote actual (se confirma una vez por lote) y apilar sus corridas terminadas
@@ -70,6 +98,9 @@ export default async function jira(ctx) {
   if (lote?.estado === 'terminado' && !existe(path.join(repo.rutas.jira, `${key}_allure.html`))) generarAllureIssue(repo, key);
 
   if (ctx.flags.fusionar) {
+    const p = leerJson(rutaPermisos(repo), {})[key];
+    if (!p) throw errorPreguntar([`¿Quién creó ${key}? Antes de editar su descripción: getJiraIssue (campo creator) → qach jira ${key} --permiso <accountId>`]);
+    if (!p.editable) throw errorUso(`${key} lo creó otra persona: su descripción no se edita. La evidencia va como comentario: qach jira ${key} --comentario`);
     const existente = ctx.flags.fusionar === '-' || ctx.flags.fusionar === true ? await ctx.stdin() : leerTexto(path.resolve(ctx.cwd, ctx.flags.fusionar), null);
     if (existente == null) throw errorUso(`No pude leer ${ctx.flags.fusionar}.`);
     const titulos = leerJson(repo.rutas.titulos, {});
@@ -96,6 +127,25 @@ export default async function jira(ctx) {
     };
   }
 
+  if (ctx.flags.comentario) {
+    // Solo lo corrido desde la última vez que se aplicó (o todo, la primera): los comentarios se suman, no se reemplazan.
+    const desde = datos.ultimaAplicacion ? Date.parse(datos.ultimaAplicacion) : 0;
+    const nuevas = Object.keys(datos.features).filter((r) => Date.parse(datos.features[r].fecha) > desde);
+    const rutas = new Set(nuevas.length ? nuevas : Object.keys(datos.features));
+    const parcial = { ...datos, orden: datos.orden.filter((r) => rutas.has(r)), features: Object.fromEntries(Object.entries(datos.features).filter(([r]) => rutas.has(r))) };
+    const ahora = ctx.ahora();
+    const cuerpo = renderizar(parcial, { titulos: leerJson(repo.rutas.titulos, {}), ambiente: repo.config.jira.ambiente }).texto;
+    const comentario = `**Evidencia de ejecución** · ${fechaCorta(ahora)} ${horaCorta(ahora)}\n\n${cuerpo}`;
+    const destino = path.join(repo.rutas.jira, `${key}.comentario.md`);
+    escribirTexto(destino, comentario);
+    const lineas = [
+      `Comentario para ${key}: ${rutas.size} features${nuevas.length && desde ? ' (los corridos desde la última vez)' : ''} · ${rel(repo.raiz, destino)}`,
+      `Mostralo y pedí el sí; después addCommentToJiraIssue y qach jira ${key} --aplicado`,
+    ];
+    if (ctx.flags.copiar) lineas.push(copiarPortapapeles(comentario) ? 'Copiado al portapapeles: pegalo como comentario del issue.' : 'No pude copiar al portapapeles.');
+    return { codigo: EXIT.OK, completo: true, lineas: [...lineas, '---', ...comentario.trimEnd().split('\n')] };
+  }
+
   const pendientes = titulosPendientes(repo, datos);
   const lineas = [
     ...avisos,
@@ -105,6 +155,9 @@ export default async function jira(ctx) {
   if (pendientes.length) lineas.push(`Títulos sin traducir: ${pendientes.length} → qach titulos pendientes ${key}`);
   if (ctx.flags.copiar) lineas.push(copiarPortapapeles(texto) ? 'Copiado al portapapeles.' : 'No pude copiar al portapapeles: usá --mostrar.');
   if (ctx.flags.mostrar) return { codigo: EXIT.OK, completo: true, lineas: [...lineas, '---', ...texto.trimEnd().split('\n')] };
-  lineas.push('Con MCP: getJiraIssue → qach jira KEY --fusionar - (stdin) → sí del usuario → editJiraIssue → --aplicado. Sin MCP: --copiar o --mostrar.');
+  lineas.push(
+    `Con MCP: getJiraIssue → qach jira ${key} --permiso <creator>. Editable: --fusionar - (stdin) → sí → editJiraIssue → --aplicado. Ajeno: --comentario → sí → addCommentToJiraIssue → --aplicado.`,
+    'Sin MCP: --copiar o --mostrar; si el issue no lo creó el usuario, --comentario --copiar.',
+  );
   return { codigo: EXIT.OK, lineas };
 }

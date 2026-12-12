@@ -115,10 +115,11 @@ export function detectarMcpJiraClaude(env, cwd) {
 // Nombre de una tool de MCP en Claude Code: mcp__<servidor>__<tool>, con el servidor solo en [A-Za-z0-9_-].
 export const toolClaude = (servidor, tool) => `mcp__${servidor.replace(/[^A-Za-z0-9_-]/g, '_')}__${tool}`;
 
-// Tools del MCP de Atlassian por agente (mínimo necesario). qach-analizar solo lee; qach-jira escribe con el sí del usuario.
+// Tools del MCP de Atlassian por agente (mínimo necesario). qach-analizar lee, consulta y busca; qach-jira escribe con el
+// sí del usuario y lee solo lo que va a escribir (descripción, creador, campos obligatorios, su propia cuenta).
 export const TOOLS_JIRA = [
   'getJiraIssue',
-  'searchJiraIssuesUsingJql',
+  'atlassianUserInfo',
   'editJiraIssue',
   'createJiraIssue',
   'addCommentToJiraIssue',

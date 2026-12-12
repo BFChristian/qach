@@ -8,6 +8,7 @@ export const KIT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 const BOOLEANOS = new Set([
   'dry-run', 'todo', 'failed', 'copiar', 'mostrar', 'json', 'changed', 'claude', 'quitar', 'si',
   'lote', 'help', 'h', 'detectar', 'forzar', 'ultima', 'allure', 'pendientes', 'local-repo', 'reanudar', 'criterio', 'aplicado',
+  'comentario',
 ]);
 
 export function parsearArgs(argv) {

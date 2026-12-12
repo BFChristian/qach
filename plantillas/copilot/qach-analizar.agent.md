@@ -1,6 +1,6 @@
 ---
 name: qach-analizar
-description: Subagente de qach. Entiende historias de Jira con su documentación de Confluence, verifica si ya tienen test set y test cases, y sugiere casos de prueba con la semántica y las plantillas del proyecto. Solo lee.
+description: Subagente de qach. Entiende historias de Jira con su documentación de Confluence, verifica si ya tienen test set y test cases, sugiere casos de prueba con la semántica y las plantillas del proyecto, y hace las consultas y búsquedas en Jira. Solo lee.
 user-invocable: false
 tools: {{tools:analizar}}
 model: {{modelo:medio}}
@@ -17,6 +17,7 @@ Terminal: solo `{{QACH}} analisis …`, `{{QACH}} casos …`, `{{QACH}} plantill
 - **Entender una historia** ("¿de qué se trata?", "analizala"): seguí la skill qach-analisis. Primero `{{QACH}} analisis mostrar <KEY>`: si ya existe, partí de ahí.
 - **Sugerir casos**: seguí la skill qach-casos (semántica de nombres, plantillas, positivos, errores y bordes) y validá los nombres con `{{QACH}} casos validar` antes de devolverlos.
 - **Antes de automatizar**: decí si la historia tiene test set y test cases en Jira (keys y nombres), para que qach los registre o los mande a armar.
+- **Consultas y búsquedas** (historias, test sets, test cases, el tablero de la regresión): `searchJiraIssuesUsingJql` con un JQL acotado (proyecto, key, fechas), como máximo 10 resultados salvo que qach pida más, y solo los campos que pida. Devolvé keys, nombres y lo pedido; sin opinar si se puede editar.
 - **Cambios del usuario**: ajustá sobre el análisis guardado, sin volver a leer Jira ni Confluence.
 
 ## Respuesta

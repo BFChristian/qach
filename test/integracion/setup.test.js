@@ -43,7 +43,10 @@ test('setup: agentes y skills en el perfil, modelos, MCP de Jira, variante Claud
     } else assert.equal(f.model, undefined);
   }
   assert.match(leer(home, '.copilot/agents/qach-explorar.agent.md'), /model: \['Claude Haiku 5\.5 \(copilot\)', 'GPT-6 Luna \(copilot\)', 'MAI Code 2 Flash \(copilot\)'\]/);
-  assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /tools: \['read', 'execute', 'atlassian\/getJiraIssue', 'atlassian\/searchJiraIssuesUsingJql', 'atlassian\/editJiraIssue'/);
+  // qach-jira escribe y lee solo lo que va a escribir; las búsquedas son de qach-analizar
+  assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /tools: \['read', 'execute', 'atlassian\/getJiraIssue', 'atlassian\/atlassianUserInfo', 'atlassian\/editJiraIssue'/);
+  assert.doesNotMatch(leer(home, '.copilot/agents/qach-jira.agent.md'), /searchJiraIssuesUsingJql/);
+  assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /--permiso <accountId del creador>/);
   assert.match(leer(home, '.copilot/agents/qach.agent.md'), /`qach run … --dry-run`/);
   assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /'atlassian\/createIssueLink'/);
   const analizar = leer(home, '.copilot/agents/qach-analizar.agent.md');
@@ -133,7 +136,7 @@ test('setup --claude con el MCP de Atlassian en la config de Claude Code: lista 
   assert.match(texto(r), /Jira: sin MCP detectado/);
   assert.match(texto(r), /Jira en Claude Code: MCP "atlassian jira" detectado/);
   const jira = leer(home, '.claude/agents/qach-jira.md');
-  assert.match(jira, /\ntools: Read, Bash, mcp__atlassian_jira__getJiraIssue, mcp__atlassian_jira__searchJiraIssuesUsingJql, mcp__atlassian_jira__editJiraIssue, /);
+  assert.match(jira, /\ntools: Read, Bash, mcp__atlassian_jira__getJiraIssue, mcp__atlassian_jira__atlassianUserInfo, mcp__atlassian_jira__editJiraIssue, /);
   assert.doesNotMatch(jira, /disallowedTools/);
   assert.match(jira, /Jira por MCP \(`atlassian jira`\)/);
   const analizar = leer(home, '.claude/agents/qach-analizar.md');

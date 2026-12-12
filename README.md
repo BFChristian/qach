@@ -64,7 +64,7 @@ Elegí **qach** en el selector de agentes del chat y pedí:
 |---|---|---|
 | `qach` | Habla con vos, delega, aplica los gates y lanza las corridas | El que elijas en el selector |
 | `qach-explorar` | Primera lectura y cobertura (solo lee) | barato |
-| `qach-analizar` | Entiende historias (Jira + Confluence) y sugiere casos (solo lee) | medio |
+| `qach-analizar` | Entiende historias (Jira + Confluence), sugiere casos y hace las consultas y búsquedas en Jira (solo lee) | medio |
 | `qach-disenar` | Redundante / extiende / nuevo y borrador Gherkin | medio |
 | `qach-implementar` | Escribe features, steps y page objects y valida | código |
 | `qach-ejecutar` | Prepara corridas complejas y diagnostica fallas (no lanza) | barato |
@@ -97,6 +97,9 @@ Para un problema difícil, elegí un modelo fuerte en el selector solo para ese 
 - una sección por feature, con las variantes de los Outline compactadas ("30 / 60 / 90 días") y las re-corridas anotadas ("❌ 10/12 15:20 → ✅ 10/12 17:05").
 
 `--fusionar` reemplaza solo los features que se volvieron a correr y conserva lo escrito a mano en la descripción. Con el MCP de Atlassian, qach-jira lee la descripción, fusiona y la escribe con tu sí. Sin MCP, `--copiar` deja el texto en el portapapeles.
+
+Solo se editan los issues que creaste vos (a mano o con qach). Antes de editar, qach-jira le pasa el creador del issue a `qach jira ABC-101 --permiso <accountId>`, que lo compara con tu cuenta (`jira.cuenta`). `--fusionar` no corre sin ese permiso. Si el issue es ajeno, por ejemplo una historia que escribió producto, la evidencia va como comentario: `--comentario` arma uno con lo corrido desde la última vez.
+
 Las corridas hechas por fuera de qach se suman con:
 ```bash
 qach importar --results allure-results --since 15:20 --jira ABC-101
@@ -156,9 +159,11 @@ La salida es corta (30 líneas como máximo, salvo `--todo`). Códigos de salida
 ## Límites que qach respeta
 - No commitea ni pushea.
 - No toca `.env`, `commons/`, los `protegidos` de la config ni tus cambios sin commitear.
-- Ninguna corrida real sin tu sí, y nada se escribe en Jira sin tu sí sobre el texto exacto.- No modifica la configuración de MCP (el `mcp.json` de VS Code ni la de Claude Code).
+- Ninguna corrida real sin tu sí, y nada se escribe en Jira sin tu sí sobre el texto exacto.
+- En Jira solo edita lo que creaste vos; en los issues ajenos solo comenta.
+- No modifica la configuración de MCP (el `mcp.json` de VS Code ni la de Claude Code).
 - Detiene solo los procesos que lanzó qach.
-- Los datos de usuarios de prueba pueden ir a la descripción del issue, si lo decidís vos, y a ningún otro servicio.
+- Los datos de usuarios de prueba pueden ir a la evidencia del issue (descripción o comentario), si lo decidís vos, y a ningún otro servicio.
 
 ## Variante para Claude Code (opcional)
 ```bash

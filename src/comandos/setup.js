@@ -72,7 +72,7 @@ function valoresMcp(mcp, variante) {
       toolsJira: TOOLS_JIRA.map(tool),
       toolsAnalizar: TOOLS_ANALIZAR.map(tool),
       textoMcpAnalizar: `Jira y Confluence por MCP (\`${mcp.servidor}\`), solo lectura: \`getJiraIssue\`, \`searchJiraIssuesUsingJql\`, \`searchConfluenceUsingCql\`, \`getConfluencePage\`.`,
-      textoMcp: `Jira por MCP (\`${mcp.servidor}\`): leer con \`getJiraIssue\`, buscar con \`searchJiraIssuesUsingJql\`, escribir con \`editJiraIssue\`, \`createJiraIssue\` o \`addCommentToJiraIssue\` (siempre con el texto aprobado).`,
+      textoMcp: `Jira por MCP (\`${mcp.servidor}\`): leer con \`getJiraIssue\` solo lo que vas a escribir; escribir con \`createJiraIssue\`, \`addCommentToJiraIssue\` o \`editJiraIssue\` (este, solo en issues del usuario), siempre con el texto aprobado.`,
     };
   }
   const pegar = 'pedí con `PREGUNTA:` que el usuario pegue la historia (descripción y criterios) y los textos o links de la documentación.';

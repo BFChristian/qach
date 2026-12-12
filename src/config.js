@@ -21,6 +21,7 @@ export const DEFAULTS = Object.freeze({
     patronKey: '[A-Z][A-Z0-9]+-\\d+',
     ambiente: '',
     proyecto: '', // clave del proyecto (ej. ABC)
+    cuenta: '', // accountId de Jira del usuario: solo se editan los issues que creó él; en los demás, solo comentarios
     tipos: { bug: 'Bug', historia: 'Story', testPlan: 'Test Plan', testSet: 'Test Set', test: 'Test' },
     tipoLink: 'Relates', // tipo de link entre test plan e historias
   },

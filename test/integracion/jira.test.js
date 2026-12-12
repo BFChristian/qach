@@ -86,6 +86,33 @@ test('texto de Jira apilado por issue: formato, fusión, re-corridas, títulos, 
   assert.match(t, /Fallas: Elemento no encontrado \(selector o espera\) \(1\): ABC-1101/);
   assert.match(t, /Evidencia: \[build\]\(https:\/\/automate\.browserstack\.com/);
 
+  // Permiso: solo se edita lo que creó el usuario; sin permiso registrado no hay fusión
+  const sinPermiso = await qach(dir, ['jira', 'ABC-101', '--fusionar', '-'], { stdin: DESCRIPCION });
+  assert.equal(sinPermiso.codigo, EXIT.PREGUNTAR, texto(sinPermiso));
+  assert.match(texto(sinPermiso), /--permiso <accountId>/);
+  const sinCuenta = await qach(dir, ['jira', 'ABC-101', '--permiso', '557058:producto']);
+  assert.equal(sinCuenta.codigo, EXIT.PREGUNTAR);
+  assert.match(texto(sinCuenta), /atlassianUserInfo → qach config set jira\.cuenta/);
+  await qach(dir, ['config', 'set', 'jira.cuenta', '557058:yo']);
+  const ajeno = await qach(dir, ['jira', 'ABC-101', '--permiso', '557058:producto']);
+  assert.equal(ajeno.codigo, EXIT.FALLA);
+  assert.match(texto(ajeno), /Ajeno: ABC-101 lo creó otra persona → no se edita/);
+  const fusionAjena = await qach(dir, ['jira', 'ABC-101', '--fusionar', '-'], { stdin: DESCRIPCION });
+  assert.equal(fusionAjena.codigo, EXIT.USO);
+  assert.match(texto(fusionAjena), /su descripción no se edita.*--comentario/);
+  assert.ok(!fs.existsSync(path.join(dir, '.qach/jira/ABC-101.fusionado.md')));
+  // En lo ajeno, la evidencia va como comentario
+  const com = await qach(dir, ['jira', 'ABC-101', '--comentario']);
+  assert.equal(com.codigo, EXIT.OK, texto(com));
+  assert.match(texto(com), /Comentario para ABC-101: 2 features/);
+  const comentario = fs.readFileSync(path.join(dir, '.qach/jira/ABC-101.comentario.md'), 'utf8');
+  assert.match(comentario, /^\*\*Evidencia de ejecución\*\* · \d\d\/\d\d\/\d{4} \d\d:\d\d\n\n\| Feature \| Resultado/);
+  assert.match(comentario, /### Alta de cliente \(ABC-101\)/);
+  assert.doesNotMatch(comentario, /Descripción de la historia escrita a mano/);
+  const editable = await qach(dir, ['jira', 'ABC-101', '--permiso', '557058:yo']);
+  assert.equal(editable.codigo, EXIT.OK);
+  assert.match(texto(editable), /Editable: ABC-101 lo creaste vos/);
+
   // Fusión: conserva lo manual y reemplaza solo el feature corrido
   const f = await qach(dir, ['jira', 'ABC-101', '--fusionar', '-'], { stdin: DESCRIPCION });
   assert.equal(f.codigo, EXIT.OK, texto(f));
@@ -119,6 +146,10 @@ test('texto de Jira apilado por issue: formato, fusión, re-corridas, títulos, 
   assert.match(fus2, /### Transferencia entre cuentas propias \(ABC-102\)/);
   assert.equal((fus2.match(/### Transferencia/g) ?? []).length, 1);
   assert.match(fus2, /Nota manual pegada debajo\./);
+  // El comentario de una re-corrida lleva solo lo corrido desde la última vez
+  const com2 = await qach(dir, ['jira', 'ABC-101', '--comentario']);
+  assert.match(texto(com2), /Comentario para ABC-101: 1 features \(los corridos desde la última vez\)/);
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, '.qach/jira/ABC-101.comentario.md'), 'utf8'), /### Alta de cliente/);
 
   // Importar corridas hechas por fuera
   const externo = fs.mkdtempSync(path.join(os.tmpdir(), 'qach-ext-'));
