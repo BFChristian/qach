@@ -6,6 +6,7 @@ import { repoTemporal, qach, texto, homeTemporal, gitStatus } from '../helpers.j
 import { EXIT } from '../../src/salida.js';
 import { KIT_DIR } from '../../src/cli.js';
 import setup from '../../src/comandos/setup.js';
+import { detectarMcpJiraClaude, toolClaude } from '../../src/perfil.js';
 
 const leer = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 const frente = (t) => Object.fromEntries(/^---\n([\s\S]*?)\n---/.exec(t)[1].split('\n').map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 1).trim()]));
@@ -83,9 +84,20 @@ test('setup: agentes y skills en el perfil, modelos, MCP de Jira, variante Claud
   assert.match(explorar, /\ntools: Read, Grep, Glob, Bash\n/);
   assert.doesNotMatch(explorar, /user-invocable|model-policy|\{\{/);
   assert.match(leer(home, '.claude/agents/qach-implementar.md'), /\nmodel: sonnet\n/);
-  assert.doesNotMatch(leer(home, '.claude/agents/qach-jira.md'), /\ntools:/);
-  assert.doesNotMatch(leer(home, '.claude/agents/qach-analizar.md'), /\ntools:|\{\{/);
+  // El MCP de VS Code no cuenta para Claude Code: sin MCP en su config, heredan la sesión (un conector de claude.ai) sin editar archivos
+  assert.match(texto(c), /Jira en Claude Code: sin MCP en la config/);
+  const jiraClaude = leer(home, '.claude/agents/qach-jira.md');
+  assert.doesNotMatch(jiraClaude, /\ntools:/);
+  assert.match(jiraClaude, /\ndisallowedTools: Edit, Write, NotebookEdit\n/);
+  assert.match(jiraClaude, /tools de Jira de un conector/);
+  assert.match(jiraClaude, /`claude mcp add`/);
+  const analizarClaude = leer(home, '.claude/agents/qach-analizar.md');
+  assert.doesNotMatch(analizarClaude, /\ntools:|\{\{/);
+  assert.match(analizarClaude, /\ndisallowedTools: Edit, Write, NotebookEdit\n/);
+  assert.match(analizarClaude, /usalas solo para leer/);
+  for (const a of fs.readdirSync(path.join(home, '.claude/agents'))) assert.doesNotMatch(leer(home, '.claude/agents', a), /VS Code|mcp\.json/, a);
   assert.match(leer(home, '.claude/skills/qach/SKILL.md'), /^---\nname: qach\ndescription: .*Invocar con \/qach\.\n---/);
+  assert.doesNotMatch(leer(home, '.claude/skills/qach/SKILL.md'), /mcp\.json/);
   assert.equal(fs.readdirSync(path.join(home, '.claude/skills')).length, 13);
   assert.ok(!fs.existsSync(path.join(home, '.copilot/skills/qach-normas')));
 
@@ -107,6 +119,50 @@ test('setup: agentes y skills en el perfil, modelos, MCP de Jira, variante Claud
   assert.equal(fs.readdirSync(path.join(home, '.copilot/skills')).length, 0);
   assert.ok(!fs.existsSync(path.join(home, '.config/qach/instalado.json')));
   assert.equal(gitStatus(dir), '');
+});
+
+test('setup --claude con el MCP de Atlassian en la config de Claude Code: lista cerrada de tools mcp__', async () => {
+  const home = homeTemporal();
+  const dir = repoTemporal('generico');
+  // Alcance local de ~/.claude.json: la clave es la ruta del proyecto (en Windows, con /)
+  const servidores = { 'atlassian jira': { type: 'http', url: 'https://mcp.atlassian.com/v1/mcp' } };
+  fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ projects: { [dir.split(path.sep).join('/')]: { mcpServers: servidores } } }));
+  const env = { QACH_HOME: home, QACH_VSCODE_USER: path.join(home, 'nada'), QACH_CMD: 'qach' };
+  const r = await qach(dir, ['setup', '--claude'], { env });
+  assert.equal(r.codigo, EXIT.OK, texto(r));
+  assert.match(texto(r), /Jira: sin MCP detectado/);
+  assert.match(texto(r), /Jira en Claude Code: MCP "atlassian jira" detectado/);
+  const jira = leer(home, '.claude/agents/qach-jira.md');
+  assert.match(jira, /\ntools: Read, Bash, mcp__atlassian_jira__getJiraIssue, mcp__atlassian_jira__searchJiraIssuesUsingJql, mcp__atlassian_jira__editJiraIssue, /);
+  assert.doesNotMatch(jira, /disallowedTools/);
+  assert.match(jira, /Jira por MCP \(`atlassian jira`\)/);
+  const analizar = leer(home, '.claude/agents/qach-analizar.md');
+  assert.match(analizar, /\ntools: Read, Bash, mcp__atlassian_jira__getJiraIssue, mcp__atlassian_jira__searchJiraIssuesUsingJql, mcp__atlassian_jira__getJiraIssueRemoteIssueLinks, mcp__atlassian_jira__searchConfluenceUsingCql, mcp__atlassian_jira__getConfluencePage\n/);
+  assert.doesNotMatch(analizar, /editJiraIssue|createJiraIssue/);
+  // La variante Copilot no cambia: sigue sin MCP
+  assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /tools: \['read', 'execute'\]/);
+  assert.equal(JSON.parse(leer(home, '.config/qach/instalado.json')).mcpJiraClaude, 'atlassian jira');
+  assert.doesNotMatch(texto(await qach(dir, ['doctor'], { env })), /MCP de Jira en Claude Code/);
+  // Si el MCP desaparece de la config, doctor avisa
+  fs.writeFileSync(path.join(home, '.claude.json'), '{}');
+  assert.match(texto(await qach(dir, ['doctor'], { env })), /MCP de Jira en Claude Code ya no detectado .*qach setup --claude/);
+});
+
+test('detectarMcpJiraClaude: alcance local, .mcp.json del proyecto, usuario, forzado y sin MCP', () => {
+  const home = homeTemporal();
+  const proyecto = homeTemporal();
+  const env = { QACH_HOME: home };
+  const claudeJson = (j) => fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify(j));
+  assert.equal(detectarMcpJiraClaude(env, proyecto), null);
+  claudeJson({ mcpServers: { jira: { command: 'npx' } }, projects: { '/otro/proyecto': { mcpServers: { atlassian: {} } } } });
+  assert.equal(detectarMcpJiraClaude(env, proyecto).servidor, 'jira');
+  fs.writeFileSync(path.join(proyecto, '.mcp.json'), JSON.stringify({ mcpServers: { 'equipo-atl': { url: 'https://mcp.atlassian.com/v1/mcp' } } }));
+  assert.equal(detectarMcpJiraClaude(env, proyecto).servidor, 'equipo-atl');
+  claudeJson({ mcpServers: { jira: {} }, projects: { [proyecto]: { mcpServers: { github: {}, 'mi-atlassian': {} } } } });
+  assert.equal(detectarMcpJiraClaude(env, proyecto).servidor, 'mi-atlassian');
+  assert.equal(detectarMcpJiraClaude({ ...env, QACH_MCP_JIRA: 'no' }, proyecto), null);
+  assert.equal(detectarMcpJiraClaude({ ...env, QACH_MCP_JIRA: 'x' }, proyecto).servidor, 'x');
+  assert.equal(toolClaude('atlassian jira.v2', 'getJiraIssue'), 'mcp__atlassian_jira_v2__getJiraIssue');
 });
 
 test('setup sin MCP de Jira: qach-jira trabaja con markdown y portapapeles', async () => {

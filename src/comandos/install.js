@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { contextoRepo, guardarConfig, mezclar, DEFAULTS, leerEstado, guardarEstado } from '../config.js';
-import { detectar, preguntasPendientes, preguntasOpcionales } from '../detectar.js';
+import { detectar, preguntasPendientes, preguntasOpcionales, textoAllure } from '../detectar.js';
 import { existe, asegurarDir, leerTexto, escribirTexto, escribirJson, rel } from '../util/fs.js';
 import { agregarExclusiones } from '../util/git.js';
 import { EXIT } from '../salida.js';
@@ -88,7 +88,7 @@ export default async function install(ctx) {
     `Stack: ${c.stack} · plataforma: ${c.plataforma}`,
     `Targets: ${targets.join(' · ') || '(ninguno)'}${c.app.requerida ? ` · app: ${c.app.variable ?? '?'} = ${c.app.default ?? '?'}` : ''}`,
     `Features: ${c.rutas.features.join(', ') || '-'} · Steps: ${c.rutas.steps.join(', ') || '-'}${c.rutas.tests.length ? ` · Tests: ${c.rutas.tests.join(', ')}` : ''}`,
-    `Page objects: ${c.rutas.pageObjects.join(', ') || '-'} · Allure: ${c.allure.comando ?? (c.allure.reporter ? 'resultados sí, sin CLI para el reporte combinado (qach config set allure.comando "npx allure")' : 'no detectado')}`,
+    `Page objects: ${c.rutas.pageObjects.join(', ') || '-'} · Allure: ${textoAllure(c.allure)}`,
     ...(cambios.length ? cambios.map((x) => `+ ${x}`) : ['Sin cambios: qach ya estaba instalado y al día.']),
   ];
   // Opcionales (Jira, casos, regresión): se ofrecen una sola vez; después las pide cada función al usarse.

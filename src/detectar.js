@@ -209,6 +209,12 @@ function comandoAllure(tiene) {
   return { comando, reporter: true };
 }
 
+// Cómo se muestra Allure en install y mapa.
+export function textoAllure(allure) {
+  if (allure?.comando) return allure.comando;
+  return allure?.reporter ? 'resultados sí, sin CLI para el reporte combinado (qach config set allure.comando "npx allure")' : 'no detectado';
+}
+
 // Preguntas para lo que no se pudo detectar. Cada una dice cómo guardarla.
 export function preguntasPendientes(config) {
   const p = [];

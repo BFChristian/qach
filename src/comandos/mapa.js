@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { contextoRepo } from '../config.js';
 import { construirMapa, estadoConocimiento, firmaConocimiento } from '../mapa.js';
-import { detectar } from '../detectar.js';
+import { detectar, textoAllure } from '../detectar.js';
 import { escribirJson } from '../util/fs.js';
 import { rama } from '../util/git.js';
 import { EXIT } from '../salida.js';
@@ -23,7 +23,7 @@ export default async function mapa(ctx) {
     `Tags: ${m.tags.slice(0, 15).map(([t, n]) => `${t}(${n})`).join(' ') || '-'}`,
     `Carpetas: ${m.carpetas.slice(0, 12).map(([d, n]) => `${d}(${n})`).join(' ') || '-'}`,
     `Scripts: ${Object.entries(det.scripts).slice(0, 8).map(([k, v]) => `${k} → ${v}`).join(' | ') || '-'}`,
-    `Allure: ${c.allure.comando ?? 'no detectado'} · Conocimiento: ${conoc.estado}${conoc.motivo ? ` (${conoc.motivo})` : ''}`,
+    `Allure: ${textoAllure(c.allure)} · Conocimiento: ${conoc.estado}${conoc.motivo ? ` (${conoc.motivo})` : ''}`,
   ];
   return { codigo: EXIT.OK, lineas };
 }

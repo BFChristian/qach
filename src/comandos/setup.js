@@ -2,7 +2,7 @@
 // Nunca toca repos, ni el mcp.json de VS Code (solo lo lee para detectar el MCP de Jira).
 import fs from 'node:fs';
 import path from 'node:path';
-import { rutasPerfil, cargarModelos, detectarMcpJira, TOOLS_JIRA, TOOLS_ANALIZAR, comandoQach, versionKit } from '../perfil.js';
+import { rutasPerfil, cargarModelos, detectarMcpJira, detectarMcpJiraClaude, toolClaude, TOOLS_JIRA, TOOLS_ANALIZAR, comandoQach, versionKit } from '../perfil.js';
 import { leerJson, escribirJson, escribirTexto, borrar, existe, asegurarDir } from '../util/fs.js';
 import { EXIT } from '../salida.js';
 
@@ -44,13 +44,50 @@ function aClaude(plantilla, v, { comoSkill }) {
     } else if (clave === 'model' && !comoSkill) {
       const nivel = /\{\{modelo:(\w+)\}\}/.exec(l)?.[1];
       if (nivel && v.modelos.claude[nivel]) salida.push(`model: ${v.modelos.claude[nivel]}`);
-    } else if (clave === 'tools' && !comoSkill && !/\{\{tools:/.test(l)) {
-      const alias = [...l.matchAll(/'([^']+)'/g)].map((x) => x[1]);
-      const tools = [...new Set(alias.flatMap((a) => ALIAS_CLAUDE[a] ?? []))];
-      if (tools.length) salida.push(`tools: ${tools.join(', ')}`);
+    } else if (clave === 'tools' && !comoSkill) {
+      const conMcp = /\{\{tools:(jira|analizar)\}\}/.exec(l)?.[1];
+      if (conMcp) {
+        // Con el MCP en la config de Claude Code: lista cerrada con sus tools. Sin él (o con un conector de claude.ai,
+        // que no se puede detectar) heredan las herramientas de la sesión, menos las que editan archivos.
+        const mcp = conMcp === 'jira' ? v.toolsJira : v.toolsAnalizar;
+        salida.push(v.mcp ? `tools: Read, Bash, ${mcp.join(', ')}` : 'disallowedTools: Edit, Write, NotebookEdit');
+      } else {
+        const alias = [...l.matchAll(/'([^']+)'/g)].map((x) => x[1]);
+        const tools = [...new Set(alias.flatMap((a) => ALIAS_CLAUDE[a] ?? []))];
+        if (tools.length) salida.push(`tools: ${tools.join(', ')}`);
+      }
     }
   }
   return reemplazos(`---\n${salida.join('\n')}\n---\n${cuerpo}`, v);
+}
+
+// Tools y textos del MCP de Atlassian para cada variante. En Copilot las tools son <servidor>/<tool>; en Claude Code,
+// mcp__<servidor>__<tool>. Sin MCP en la config, en Claude Code puede haber igual un conector de claude.ai.
+function valoresMcp(mcp, variante) {
+  const claude = variante === 'claude';
+  const tool = (t) => (claude ? toolClaude(mcp.servidor, t) : `${mcp.servidor}/${t}`);
+  if (mcp) {
+    return {
+      mcp,
+      toolsJira: TOOLS_JIRA.map(tool),
+      toolsAnalizar: TOOLS_ANALIZAR.map(tool),
+      textoMcpAnalizar: `Jira y Confluence por MCP (\`${mcp.servidor}\`), solo lectura: \`getJiraIssue\`, \`searchJiraIssuesUsingJql\`, \`searchConfluenceUsingCql\`, \`getConfluencePage\`.`,
+      textoMcp: `Jira por MCP (\`${mcp.servidor}\`): leer con \`getJiraIssue\`, buscar con \`searchJiraIssuesUsingJql\`, escribir con \`editJiraIssue\`, \`createJiraIssue\` o \`addCommentToJiraIssue\` (siempre con el texto aprobado).`,
+    };
+  }
+  const pegar = 'pedí con `PREGUNTA:` que el usuario pegue la historia (descripción y criterios) y los textos o links de la documentación.';
+  const markdown = 'entregá el texto como bloque markdown y usá `--copiar` para dejarlo en el portapapeles.';
+  return {
+    mcp: null,
+    toolsJira: [],
+    toolsAnalizar: [],
+    textoMcpAnalizar: claude
+      ? `Sin MCP de Atlassian en la config de Claude Code. Si en la sesión tenés tools de Jira y Confluence de un conector (\`getJiraIssue\`, \`searchJiraIssuesUsingJql\`, \`searchConfluenceUsingCql\`, \`getConfluencePage\`), usalas solo para leer. Si no, ${pegar}`
+      : `Sin MCP de Atlassian: ${pegar}`,
+    textoMcp: claude
+      ? `Sin MCP de Jira en la config de Claude Code. Si en la sesión tenés tools de Jira de un conector (\`getJiraIssue\`, \`editJiraIssue\`, \`createJiraIssue\`…), usalas con estas mismas reglas. Si no, ${markdown} Si el usuario quiere el MCP, que lo agregue en Claude Code (\`claude mcp add\`) y vuelva a correr \`qach setup --claude\`.`
+      : `Sin MCP de Jira: ${markdown} Si el usuario quiere el MCP, que lo configure en VS Code y vuelva a correr \`qach setup\`.`,
+  };
 }
 
 function copiarSkill(origen, destino, v, escritos) {
@@ -96,18 +133,10 @@ export default async function setup(ctx) {
   const kit = ctx.kitDir;
   const claude = Boolean(ctx.flags.claude);
   const mcp = detectarMcpJira(ctx.env, ctx.cwd);
-  const v = {
-    modelos: cargarModelos(kit, ctx.env),
-    qach: comandoQach(kit, ctx.env),
-    toolsJira: mcp ? TOOLS_JIRA.map((t) => `${mcp.servidor}/${t}`) : [],
-    toolsAnalizar: mcp ? TOOLS_ANALIZAR.map((t) => `${mcp.servidor}/${t}`) : [],
-    textoMcpAnalizar: mcp
-      ? `Jira y Confluence por MCP (\`${mcp.servidor}\`), solo lectura: \`getJiraIssue\`, \`searchJiraIssuesUsingJql\`, \`searchConfluenceUsingCql\`, \`getConfluencePage\`.`
-      : 'Sin MCP de Atlassian: pedí con `PREGUNTA:` que el usuario pegue la historia (descripción y criterios) y los textos o links de la documentación.',
-    textoMcp: mcp
-      ? `Jira por MCP (\`${mcp.servidor}\`): leer con \`getJiraIssue\`, buscar con \`searchJiraIssuesUsingJql\`, escribir con \`editJiraIssue\`, \`createJiraIssue\` o \`addCommentToJiraIssue\` (siempre con el texto aprobado).`
-      : 'Sin MCP de Jira: entregá el texto como bloque markdown y usá `--copiar` para dejarlo en el portapapeles. Si el usuario quiere el MCP, que lo configure en VS Code y vuelva a correr `qach setup`.',
-  };
+  const base = { modelos: cargarModelos(kit, ctx.env), qach: comandoQach(kit, ctx.env) };
+  const v = { ...base, ...valoresMcp(mcp, 'copilot') };
+  const mcpClaude = claude ? detectarMcpJiraClaude(ctx.env, ctx.cwd) : null;
+  const vClaude = { ...base, ...valoresMcp(mcpClaude, 'claude') };
   const plantillas = fs.readdirSync(path.join(kit, 'plantillas', 'copilot')).filter((f) => f.endsWith('.agent.md')).sort();
   const skills = fs.readdirSync(path.join(kit, 'skills'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
   const archivos = [];
@@ -122,11 +151,11 @@ export default async function setup(ctx) {
       const nombre = f.replace('.agent.md', '');
       if (nombre === 'qach') {
         const d = path.join(p.claudeSkills, 'qach', 'SKILL.md');
-        escribirTexto(d, aClaude(plantilla, v, { comoSkill: true }));
+        escribirTexto(d, aClaude(plantilla, vClaude, { comoSkill: true }));
         carpetas.push(path.dirname(d));
       } else {
         const d = path.join(p.claudeAgentes, `${nombre}.md`);
-        escribirTexto(d, aClaude(plantilla, v, { comoSkill: false }));
+        escribirTexto(d, aClaude(plantilla, vClaude, { comoSkill: false }));
         archivos.push(d);
       }
     }
@@ -140,18 +169,25 @@ export default async function setup(ctx) {
   }
   const quitados = quitarInstalado(previo, new Set([...archivos, ...carpetas]));
   asegurarDir(p.config);
-  escribirJson(p.manifiesto, { version: versionKit(kit), fecha: ctx.ahora().toISOString(), claude, qach: v.qach, mcpJira: mcp?.servidor ?? null, archivos, carpetas });
+  escribirJson(p.manifiesto, { version: versionKit(kit), fecha: ctx.ahora().toISOString(), claude, qach: v.qach, mcpJira: mcp?.servidor ?? null, mcpJiraClaude: mcpClaude?.servidor ?? null, archivos, carpetas });
 
   const m = v.modelos;
   const lineas = [
     `${previo ? 'Actualizado' : 'Instalado'}: ${plantillas.length} agentes en ${casa(p.copilotAgentes)} · ${skills.length} skills en ${casa(dirSkills)}${claude ? ` · variante Claude Code en ${casa(p.claudeAgentes)} y /qach` : ''}`,
     ...['barato', 'medio', 'codigo'].map((n) => `  ${n.padEnd(7)} ${(m.niveles[n] ?? []).map((x) => x.replace(/ \(copilot\)$/, '')).join(' → ')}${m.origen[n] === 'usuario' ? ' (tuyo)' : ''}`),
     mcp ? `Jira: MCP "${mcp.servidor}" detectado → qach-jira puede leer y, con tu sí, escribir.` : 'Jira: sin MCP detectado → qach-jira entrega markdown y lo copia al portapapeles.',
+    ...(claude
+      ? [
+          mcpClaude
+            ? `Jira en Claude Code: MCP "${mcpClaude.servidor}" detectado → qach-jira y qach-analizar quedan con una lista cerrada de tools.`
+            : 'Jira en Claude Code: sin MCP en la config → qach-jira y qach-analizar usan el conector de Atlassian de claude.ai si lo tenés (sin poder editar archivos); si no, markdown.',
+        ]
+      : []),
     `Los agentes llaman al CLI como: ${v.qach}${v.qach === 'qach' ? '' : '  (para acortarlo: npm link desde el kit y qach setup de nuevo)'}`,
     ...(humo.length ? [`Se quitaron ${humo.length} restos de la prueba de humo.`] : []),
     ...(quitados ? [`Se quitaron ${quitados} elementos de una instalación anterior que ya no corresponden.`] : []),
     ...(claude ? ['Ojo: VS Code también lee ~/.claude/agents; si ves los subagentes duplicados en el selector, avisame.'] : []),
-    'Siguiente: en VS Code elegí "qach" en el selector de agentes. Para ver el gasto por subagente: chat.subagents.showCreditUsage.',
+    `Siguiente: en VS Code elegí "qach" en el selector de agentes. Para ver el gasto por subagente: chat.subagents.showCreditUsage.${claude ? ' En Claude Code: /qach.' : ''}`,
   ];
   return { codigo: EXIT.OK, lineas };
 }

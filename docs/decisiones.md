@@ -26,3 +26,4 @@
 | 22 | Xray manual por defecto, con checklist | Los pasos y la pertenencia a test sets o test plans no se cargan con el API estándar de Jira. La integración por API de Xray queda para cuando se defina. |
 | 23 | Aprendizajes en dos alcances (repo y general) y propuesta de mejoras fuera de todo repo | Lo del proyecto se aplica enseguida; lo general mejora el kit, que es público, así que la propuesta se generaliza y pasa por `npm run limpio` antes de entrar. |
 | 24 | Lectura de stdin con espera máxima de 2 segundos sin datos | Algunas herramientas de agentes dejan stdin abierto sin escribir; el CLI no se puede quedar colgado. |
+| 25 | En Claude Code, `qach-jira` y `qach-analizar` con lista cerrada de tools solo si el MCP está en la config; si no, `disallowedTools` de edición | Los conectores de claude.ai no figuran en ningún archivo y sus tools tienen un nombre que no se puede predecir: una lista cerrada los dejaría sin Jira. |

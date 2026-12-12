@@ -97,7 +97,6 @@ Para un problema difícil, elegí un modelo fuerte en el selector solo para ese 
 - una sección por feature, con las variantes de los Outline compactadas ("30 / 60 / 90 días") y las re-corridas anotadas ("❌ 10/12 15:20 → ✅ 10/12 17:05").
 
 `--fusionar` reemplaza solo los features que se volvieron a correr y conserva lo escrito a mano en la descripción. Con el MCP de Atlassian, qach-jira lee la descripción, fusiona y la escribe con tu sí. Sin MCP, `--copiar` deja el texto en el portapapeles.
-
 Las corridas hechas por fuera de qach se suman con:
 ```bash
 qach importar --results allure-results --since 15:20 --jira ABC-101
@@ -157,8 +156,7 @@ La salida es corta (30 líneas como máximo, salvo `--todo`). Códigos de salida
 ## Límites que qach respeta
 - No commitea ni pushea.
 - No toca `.env`, `commons/`, los `protegidos` de la config ni tus cambios sin commitear.
-- Ninguna corrida real sin tu sí, y nada se escribe en Jira sin tu sí sobre el texto exacto.
-- No modifica el `mcp.json` de VS Code.
+- Ninguna corrida real sin tu sí, y nada se escribe en Jira sin tu sí sobre el texto exacto.- No modifica la configuración de MCP (el `mcp.json` de VS Code ni la de Claude Code).
 - Detiene solo los procesos que lanzó qach.
 - Los datos de usuarios de prueba pueden ir a la descripción del issue, si lo decidís vos, y a ningún otro servicio.
 
@@ -167,6 +165,8 @@ La salida es corta (30 líneas como máximo, salvo `--todo`). Códigos de salida
 qach setup --claude
 ```
 Instala los subagentes en `~/.claude/agents`, el agente principal como `/qach` y las skills en `~/.claude/skills`, un solo lugar que leen VS Code y Claude Code.
+
+El MCP de Atlassian se busca en la config de Claude Code (`~/.claude.json` y `.mcp.json`; solo la lee). Si está, `qach-jira` y `qach-analizar` quedan con una lista cerrada de tools (`mcp__<servidor>__…`). Si no está, por ejemplo porque usás el conector de Atlassian de claude.ai, que no figura en ningún archivo, heredan las herramientas de la sesión menos las que editan archivos.
 
 ## Desinstalar
 - En cada repo: `qach uninstall` conserva la evidencia y `qach uninstall --todo` borra `.qach/` y la exclusión.

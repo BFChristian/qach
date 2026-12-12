@@ -81,6 +81,14 @@ test('mapa, conocimiento y su vigencia', async () => {
   assert.equal((await qach(dir, ['conocimiento', 'guardar'], { stdin: largo })).codigo, EXIT.USO);
 });
 
+test('mapa: Allure con reporter y sin CLI no sale como no detectado', async () => {
+  const dir = repoTemporal('web');
+  await qach(dir, ['install']);
+  const m = await qach(dir, ['mapa']);
+  assert.equal(m.codigo, EXIT.OK, texto(m));
+  assert.match(texto(m), /Allure: (npx allure|allure|resultados sí, sin CLI)/);
+});
+
 test('fuera de un repo o sin instalar, guía con códigos de salida', async () => {
   const dir = repoTemporal('generico');
   const r = await qach(dir, ['mapa']);

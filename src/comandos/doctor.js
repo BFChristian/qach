@@ -1,7 +1,7 @@
 // qach doctor: chequeos rápidos de perfil y repo. Solo lee.
 import fs from 'node:fs';
 import path from 'node:path';
-import { rutasPerfil, versionKit, detectarMcpJira } from '../perfil.js';
+import { rutasPerfil, versionKit, detectarMcpJira, detectarMcpJiraClaude } from '../perfil.js';
 import { contextoRepo } from '../config.js';
 import { raizRepo, leerExclude } from '../util/git.js';
 import { existeComando } from '../util/proc.js';
@@ -29,6 +29,10 @@ export default async function doctor(ctx) {
     else ok.push(`Agentes y skills ${man.version}${man.claude ? ' (+ Claude Code)' : ''}`);
     const mcp = detectarMcpJira(ctx.env, ctx.cwd);
     if ((mcp?.servidor ?? null) !== (man.mcpJira ?? null)) avisos.push(`MCP de Jira ${mcp ? `"${mcp.servidor}" disponible` : 'ya no detectado'} y los agentes no lo reflejan → qach setup`);
+    if (man.claude) {
+      const mcpClaude = detectarMcpJiraClaude(ctx.env, ctx.cwd);
+      if ((mcpClaude?.servidor ?? null) !== (man.mcpJiraClaude ?? null)) avisos.push(`MCP de Jira en Claude Code ${mcpClaude ? `"${mcpClaude.servidor}" disponible` : 'ya no detectado'} y los agentes no lo reflejan → qach setup --claude`);
+    }
   }
   if (existe(path.join(p.copilotAgentes, 'qach-humo.agent.md'))) avisos.push('Quedan restos de la prueba de humo → qach setup los quita');
 

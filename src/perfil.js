@@ -14,6 +14,7 @@ export function rutasPerfil(env = process.env) {
     copilotSkills: path.join(home, '.copilot', 'skills'),
     claudeAgentes: path.join(home, '.claude', 'agents'),
     claudeSkills: path.join(home, '.claude', 'skills'),
+    claudeJson: path.join(home, '.claude.json'),
     config,
     manifiesto: path.join(config, 'instalado.json'),
     modelos: path.join(config, 'modelos.json'),
@@ -68,12 +69,51 @@ export function detectarMcpJira(env, cwd) {
     if (!existe(archivo)) continue;
     const json = leerJsonc(archivo, {});
     const servidores = clave === 'mcp' ? json?.mcp?.servers : json?.servers;
-    for (const [nombre, def] of Object.entries(servidores ?? {})) {
-      if (/atlassian|jira/i.test(nombre) || /atlassian|jira/i.test(JSON.stringify(def ?? {}))) return { servidor: nombre, origen: archivo };
-    }
+    const servidor = servidorAtlassian(servidores);
+    if (servidor) return { servidor, origen: archivo };
   }
   return null;
 }
+
+const servidorAtlassian = (servidores) =>
+  Object.entries(servidores ?? {}).find(([nombre, def]) => /atlassian|jira/i.test(nombre) || /atlassian|jira/i.test(JSON.stringify(def ?? {})))?.[0] ?? null;
+
+function rutaComparable(p) {
+  let r;
+  try {
+    r = fs.realpathSync.native(p);
+  } catch {
+    r = path.resolve(p);
+  }
+  r = r.replace(/\\/g, '/');
+  return process.platform === 'win32' ? r.toLowerCase() : r;
+}
+
+// Lo mismo en la config de Claude Code (solo lectura): ~/.claude.json, con el alcance local del proyecto
+// (projects["<ruta>"].mcpServers) y el de usuario (mcpServers), y el .mcp.json del proyecto.
+// Los conectores de claude.ai no figuran en ningún archivo: no se pueden detectar.
+export function detectarMcpJiraClaude(env, cwd) {
+  const forzado = env.QACH_MCP_JIRA;
+  if (forzado === 'no') return null;
+  if (forzado) return { servidor: forzado, origen: 'forzado' };
+  const archivo = rutasPerfil(env).claudeJson;
+  const global = leerJson(archivo, {}) ?? {};
+  const local = cwd ? Object.entries(global.projects ?? {}).find(([ruta]) => rutaComparable(ruta) === rutaComparable(cwd))?.[1] : null;
+  const proyecto = cwd ? path.join(cwd, '.mcp.json') : null;
+  const fuentes = [
+    [local?.mcpServers, archivo],
+    [proyecto ? leerJson(proyecto, {})?.mcpServers : null, proyecto],
+    [global.mcpServers, archivo],
+  ];
+  for (const [servidores, origen] of fuentes) {
+    const servidor = servidorAtlassian(servidores);
+    if (servidor) return { servidor, origen };
+  }
+  return null;
+}
+
+// Nombre de una tool de MCP en Claude Code: mcp__<servidor>__<tool>, con el servidor solo en [A-Za-z0-9_-].
+export const toolClaude = (servidor, tool) => `mcp__${servidor.replace(/[^A-Za-z0-9_-]/g, '_')}__${tool}`;
 
 // Tools del MCP de Atlassian por agente (mínimo necesario). qach-analizar solo lee; qach-jira escribe con el sí del usuario.
 export const TOOLS_JIRA = [
