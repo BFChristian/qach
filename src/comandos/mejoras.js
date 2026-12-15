@@ -1,13 +1,13 @@
-// qach mejoras [resumen] | guardar (stdin) | mostrar [id] | aplicada <id|repo>
+// qach mejoras [resumen] | documento | guardar (stdin) | mostrar [id] | aplicada <id|repo>
 // Junta lo aprendido para mejorar la config del repo y proponer cambios al kit.
-// La propuesta se guarda en ~/.config/qach/mejoras/ (fuera de todo repo, porque puede tener datos del proyecto).
+// El documento queda en ~/.config/qach/mejoras/ y, dentro de un repo, también en .qach/mejoras/ (excluido de git).
 import fs from 'node:fs';
 import path from 'node:path';
 import { contextoRepo } from '../config.js';
 import { leerHistorial } from '../resumen.js';
 import { leerTexto, escribirTexto, existe } from '../util/fs.js';
 import { sello, fechaCorta } from '../util/texto.js';
-import { pendientes, marcar, rutaAprendizajes, dirMejoras } from '../mejoras.js';
+import { filas, pendientes, marcar, rutaAprendizajes, dirMejoras } from '../mejoras.js';
 import { EXIT, errorUso } from '../salida.js';
 
 function repoOpcional(cwd) {
@@ -26,6 +26,38 @@ function fallasSinCausa(repo) {
 }
 
 const propuestas = (env) => (existe(dirMejoras(env)) ? fs.readdirSync(dirMejoras(env)).filter((f) => f.endsWith('.md')).sort() : []);
+
+// Documento autocontenido: propuesta (si hay) más todo lo registrado, para llevarlo al repo del kit.
+function armarDocumento(id, propuesta, repo, kit) {
+  const vigentes = (ruta) => filas(ruta).filter((f) => !/^(aplicado|no generaliza)/i.test(f.estado));
+  const item = (f) => `- ${f.fecha}: ${f.aprendizaje}${f.origen && f.origen !== '-' ? ` (${f.origen})` : ''}`;
+  const lista = (items) => (items.length ? items : ['- Nada registrado.']);
+  const fallas = repo ? fallasSinCausa(repo) : [];
+  return [
+    `# Documento de mejora qach · ${id}`,
+    '',
+    '## Cómo aplicarlo',
+    'Abrí el repo del kit qach en Claude Code o VS Code, pegá este documento y pedí: "aplicá estas mejoras".',
+    '- Aplicá solo lo que sirva en cualquier proyecto, generalizado: el repo del kit es público.',
+    '- No copies al kit nombres, keys, URLs ni datos del proyecto, ni commitees este documento.',
+    '- Corré npm test y npm run limpio, y mostrá el diff antes de commitear.',
+    '- El repo del kit es personal: commit y push con la cuenta personal de GitHub, nunca la de la empresa.',
+    `- Después: qach setup y qach mejoras aplicada ${id}`,
+    '',
+    '## Propuesta',
+    propuesta || 'Sin propuesta redactada: armala a partir de lo registrado abajo.',
+    '',
+    '## Registrado: aprendizajes generales',
+    ...lista(vigentes(kit).map(item)),
+    '',
+    '## Registrado: correcciones de este repo (generalizar o descartar)',
+    ...lista(repo ? vigentes(repo.rutas.decisiones).map(item) : []),
+    '',
+    '## Fallas sin causa conocida',
+    ...lista(fallas.map(([m, n]) => `- ×${n} ${m}`)),
+    '',
+  ].join('\n');
+}
 
 export default async function mejoras(ctx) {
   const [accion = 'resumen', id] = ctx.args;
@@ -48,18 +80,22 @@ export default async function mejoras(ctx) {
     };
   }
 
-  if (accion === 'guardar') {
-    const texto = (await ctx.stdin()).trim();
-    if (!texto) throw errorUso('qach mejoras guardar lee la propuesta por stdin y llegó vacía.');
+  if (accion === 'guardar' || accion === 'documento') {
+    let propuesta = '';
+    if (accion === 'guardar') {
+      propuesta = (await ctx.stdin()).trim();
+      if (!propuesta) throw errorUso('qach mejoras guardar lee la propuesta por stdin y llegó vacía.');
+    }
     const nuevo = sello(ctx.ahora());
-    const ruta = path.join(dirMejoras(ctx.env), `${nuevo}.md`);
-    escribirTexto(ruta, `${texto}\n`);
+    const documento = armarDocumento(nuevo, propuesta, repo, kit);
+    escribirTexto(path.join(dirMejoras(ctx.env), `${nuevo}.md`), documento);
+    if (repo) escribirTexto(path.join(repo.rutas.dir, 'mejoras', `${nuevo}.md`), documento);
     const n = marcar(kit, (e) => e === 'pendiente', `en propuesta ${nuevo}`);
     return {
       codigo: EXIT.OK,
       lineas: [
-        `Propuesta ${nuevo} guardada en ~/.config/qach/mejoras/ (${n} aprendizajes generales quedan "en propuesta").`,
-        'Para aplicarla: abrí el repo del kit qach en VS Code o Claude Code y pegá la propuesta (qach mejoras mostrar). Antes de commitear: npm test y npm run limpio.',
+        `Documento ${nuevo} guardado en ${repo ? `.qach/mejoras/${nuevo}.md (y en ~/.config/qach/mejoras/)` : '~/.config/qach/mejoras/'} · ${n} aprendizajes generales quedan "en propuesta".`,
+        'Para aplicarlo: abrí el repo del kit qach en VS Code o Claude Code y pegá el documento. Antes de commitear: npm test y npm run limpio.',
         `Después: qach setup (actualiza los agentes) y qach mejoras aplicada ${nuevo}`,
       ],
     };
@@ -83,5 +119,5 @@ export default async function mejoras(ctx) {
     const n = marcar(kit, (e) => e === `en propuesta ${id}`, hoy);
     return { codigo: EXIT.OK, lineas: [`Propuesta ${id}: ${n} aprendizajes generales marcados como aplicados.`] };
   }
-  throw errorUso('Uso: qach mejoras [resumen] | guardar | mostrar [id] | aplicada <id|repo>');
+  throw errorUso('Uso: qach mejoras [resumen] | documento | guardar | mostrar [id] | aplicada <id|repo>');
 }

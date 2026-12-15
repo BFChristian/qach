@@ -8,7 +8,7 @@ import { prepararComando } from '../adaptadores/index.js';
 import { chequearPresupuesto, correrCeremonia, pasosCeremonia } from '../presupuesto.js';
 import { conLock, agregarAlLote, loteActivoId, leerLote, corridasDeLote, supervisorVivo, rutaCorrida, guardarLote } from '../lote.js';
 import { escribirJson, escribirTexto, leerJson, leerTexto, borrar, existe } from '../util/fs.js';
-import { idCorto, sha1, horaCorta, mostrarComando, slug } from '../util/texto.js';
+import { idCorto, sha1, horaCorta, mostrarComando, slug, normalizar } from '../util/texto.js';
 import { lanzarDesacoplado } from '../util/proc.js';
 import { EXIT, QachError, errorUso, errorPreguntar } from '../salida.js';
 
@@ -68,6 +68,19 @@ async function prepararPlan(ctx, repo) {
   }
   let app = typeof ctx.flags.app === 'string' ? ctx.flags.app : null;
   if (app === 'default') app = config.app.default;
+  // Catálogo de versiones: traduce el nombre al valor real y frena las marcadas como malas para ese test.
+  const version = app ? (config.app.versiones?.[app] ?? Object.values(config.app.versiones ?? {}).find((v) => v.valor === app)) : null;
+  if (version) {
+    const pedido = normalizar([...consultas, ...features, tags ?? ''].join(' '));
+    const choque = [version.evitarPara ?? []].flat().find((p) => pedido.includes(normalizar(p)));
+    if (choque && !ctx.flags.forzar) {
+      throw errorPreguntar(
+        [`¿Otra versión con --app <versión>, o la forzamos con --forzar? Disponibles: ${Object.keys(config.app.versiones).join(', ')}`],
+        `La versión ${app} está marcada para evitar en "${choque}"${version.nota ? `: ${version.nota}` : ''}.`,
+      );
+    }
+    app = version.valor ?? app;
+  }
   if (config.app.requerida && !app) preguntas.push(`¿Versión de app? (default: ${config.app.default ?? 'sin default'}) → --app <versión> o --app default`);
   if (preguntas.length) throw errorPreguntar(preguntas, 'Antes de armar el plan necesito:');
 

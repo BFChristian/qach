@@ -11,8 +11,9 @@ export const DEFAULTS = Object.freeze({
   confs: {}, // nombre -> ruta de la conf
   targets: {}, // nombre -> { conf, paralelo, comando? }
   targetDefault: null,
-  app: { variable: null, default: null, requerida: false },
+  app: { variable: null, default: null, requerida: false, versiones: {} }, // versiones: nombre -> { valor, nota?, evitarPara? }
   alias: {}, // "alta cliente" -> "test/features/clientes/alta.feature"
+  sinonimos: {}, // término de búsqueda -> equivalentes, ej. "alta": ["registro"]
   causas: [], // [{ patron, causa, accion? }]
   glosario: {}, // término -> traducción preferida
   ceremonia: [], // [{ nombre, comando, targets?, timeoutMs? }]

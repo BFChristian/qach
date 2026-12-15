@@ -34,6 +34,21 @@ function catalogo(repo) {
   }));
 }
 
+// Cada grupo es un término de la consulta con sus equivalentes (config.sinonimos).
+function grupos(frase, sinonimos = {}) {
+  let resto = ` ${frase} `;
+  const out = [];
+  for (const [clave, valores] of Object.entries(sinonimos)) {
+    const c = normalizar(clave);
+    if (!c || !resto.includes(` ${c} `)) continue;
+    resto = resto.replace(` ${c} `, ' ');
+    out.push([c, ...[valores].flat().map(normalizar)].map(tokens).filter((a) => a.length));
+  }
+  return [...out, ...tokens(resto).map((t) => [[t]])].filter((g) => g.length);
+}
+
+const coincide = (campo, grupo) => grupo.some((alternativa) => alternativa.every((t) => contiene(campo, t)));
+
 export function buscarTests(repo, consulta) {
   const { raiz, config } = repo;
   const limpia = consulta.trim();
@@ -45,7 +60,7 @@ export function buscarTests(repo, consulta) {
   for (const [alias, ruta] of Object.entries(config.alias ?? {})) {
     if (normalizar(alias) === n) return { estado: 'resuelto', candidatos: [{ ruta, puntaje: 100, motivo: `alias "${alias}"` }] };
   }
-  const ts = tokens(limpia);
+  const ts = grupos(n, config.sinonimos);
   if (!ts.length) return { estado: 'ninguno', candidatos: [] };
   const puntuados = [];
   for (const item of catalogo(repo)) {
@@ -53,13 +68,13 @@ export function buscarTests(repo, consulta) {
     const encontrados = new Set();
     for (const t of ts) {
       let mejor = 0;
-      for (const [campo, peso] of item.campos) if (contiene(campo, t)) mejor = Math.max(mejor, peso);
+      for (const [campo, peso] of item.campos) if (coincide(campo, t)) mejor = Math.max(mejor, peso);
       if (mejor) encontrados.add(t);
       puntaje += mejor;
     }
     if (!puntaje) continue;
     if (encontrados.size === ts.length) puntaje += 2;
-    const escenario = item.escenarios.find((e) => ts.every((t) => contiene(e.norm, t)));
+    const escenario = item.escenarios.find((e) => ts.every((t) => coincide(e.norm, t)));
     puntuados.push({ ruta: item.ruta, nombre: item.nombre, puntaje, completo: encontrados.size === ts.length, escenario: escenario ? { nombre: escenario.nombre, linea: escenario.linea } : null });
   }
   puntuados.sort((a, b) => b.puntaje - a.puntaje || a.ruta.localeCompare(b.ruta));

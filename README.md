@@ -54,7 +54,7 @@ Elegí **qach** en el selector de agentes del chat y pedí:
 | "Automatizá ABC-123" | Primero verifica que la historia tenga test set y test cases; si no, los arma con vos y los crea en Jira con tu sí. Después: historia de automatización, cobertura, diseño, implementación y revisión. |
 | "Test nuevo para …" | Cobertura existente → diseño (lo aprobás) → implementación → validación → revisión. |
 | "Arranca la regresión" | Trae las historias del tablero, suma el núcleo de regresión, recorta por capacidad, arma el test plan con la etiqueta de versión, lo crea y linkea con tu sí, y te deja el checklist de Xray. |
-| "Mejorate" | Junta lo que le fuiste corrigiendo, aplica lo del proyecto con tu OK y prepara una propuesta de cambios para el kit. |
+| "qach upgrade" | Junta lo que le fuiste corrigiendo y genera el documento para actualizar el kit. |
 | "Auditá el repo desde 2026-11-01" | Escaneo determinístico más una revisión por muestreo, con informe por severidad. |
 | "Armá el bug de la última corrida" | Borrador con pasos, esperado, actual y evidencia; se crea en Jira solo con tu sí. |
 | "Texto de Jira para ABC-101" | Evidencia apilada por issue, lista para pegar o para escribir por MCP con tu sí. |
@@ -122,7 +122,7 @@ Al arrancar el sprint ("arranca la regresión"):
 - Cuando corregís a qach o le enseñás cómo se hace algo, lo registra en el momento:
   - si es de ese proyecto, en `.qach/decisiones.md`;
   - si sirve para cualquier proyecto, en `~/.config/qach/aprendizajes.md`.
-- "Mejorate" (o `qach mejoras`) junta lo pendiente y las fallas sin causa conocida:
+- "qach upgrade" (o `qach mejoras`) junta lo pendiente y las fallas sin causa conocida:
   - lo del proyecto se aplica a la config o al conocimiento, con tu OK;
   - lo general se convierte en una **propuesta para el kit**, sin datos del proyecto, guardada en `~/.config/qach/mejoras/`, fuera de todo repo.
 - Para aplicar la propuesta:
@@ -155,6 +155,32 @@ La salida es corta (30 líneas como máximo, salvo `--todo`). Códigos de salida
 - `analisis/`, `casos/` y `regresion/`: análisis de historias, registro historia → test set → casos, y ciclos de regresión.
 - `hooks/usuarios.mjs`: de dónde sacar el usuario de cada escenario; se adapta a cada repo.
 - `runs/`, `jira/` y `auditorias/`: evidencia, textos e informes.
+
+## Pedir una mejora
+1. En el chat, dentro de tu repo de tests, corregí a qach cuando se equivoque: lo registra.
+2. Escribile **"qach upgrade"**. Deja un documento en `.qach/mejoras/` con la propuesta y todo lo registrado.
+3. Abrí el repo del kit, pegá el documento y pedí que lo apliquen. Revisá el diff y commiteá.
+4. `qach setup`, y `qach mejoras aplicada <id>`.
+
+Sin el agente, `qach upgrade` arma el documento solo con lo registrado.
+
+## Versiones de app y sinónimos
+En `.qach/config.json`:
+```json
+{
+  "app": { "versiones": { "2.1.0": { "valor": "<id de la app>", "nota": "falla el alta", "evitarPara": ["alta"] } } },
+  "sinonimos": { "alta": ["registro", "onboarding"] }
+}
+```
+`--app 2.1.0` usa el valor real y frena si la versión está marcada para ese test.
+
+## Auto-approve de comandos de lectura (opcional)
+En los **User settings** de VS Code:
+```json
+"chat.tools.terminal.autoApprove": {
+  "/^(qach|node \"[^\"]*qach\\.js\") (status|mapa|find|cobertura|report|logs)\\b[^;&|<>`$]*$/": true
+}
+```
 
 ## Límites que qach respeta
 - No commitea ni pushea.

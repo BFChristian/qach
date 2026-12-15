@@ -25,6 +25,8 @@ Objetivo: entender el repo gastando poco y dejarlo escrito en `.qach/conocimient
    ```
    En Windows (PowerShell): `@'…'@ | {{QACH}} conocimiento guardar`.
 
+Si hay varias confs del runner, identificá las candidatas y contrastá scripts y documentación. La fecha de edición es una pista, no una prueba. Las generadas por qach (`.qach-*`) no son la fuente oficial. Si sigue la duda, preguntá.
+
 ## Plantilla de conocimiento.md
 ```
 # Conocimiento del repo

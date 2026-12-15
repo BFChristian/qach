@@ -24,6 +24,11 @@ description: Diagnóstico de corridas fallidas con reportes filtrados, tabla de 
 
 Las causas propias del repo se agregan en la config (`causas`, con patrón regex y causa) y tienen prioridad sobre estas.
 
+## Antes de culpar al selector
+- "Elemento no encontrado" no prueba que el selector esté roto: revisá también el paso anterior y la pantalla de entrada (puede haber cambiado la ruta).
+- Separá evidencia de hipótesis. Sin confirmación, no la registres como causa.
+- El historial de git puede mostrar una implementación anterior, pero no cómo se perdió: atribuilo a un merge solo si el diff lo demuestra.
+
 ## Freno
 Si la misma firma de falla aparece en 2 corridas seguidas del mismo feature y target, el CLI frena con salida 4. No propongas reintentar: proponé bug, ajuste del test o cambio de dato.
 

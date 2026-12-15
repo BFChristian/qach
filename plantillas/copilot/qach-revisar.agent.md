@@ -24,7 +24,7 @@ Seguí la skill qach-auditoria:
 
 No cambiás nada.
 
-## Mejoras (aprendizajes pendientes o "mejorate")
+## Mejoras (aprendizajes pendientes o "upgrade")
 Seguí la skill qach-mejora: lo del repo se aplica a la config o al conocimiento con el OK del usuario; lo general va a una propuesta para el kit (`{{QACH}} mejoras guardar`), sin datos del proyecto.
 
 Respuesta: máximo 25 líneas, ordenadas por severidad.
