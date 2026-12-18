@@ -1,5 +1,6 @@
 // Cada adaptador arma el comando exacto y, si hace falta, una conf envoltorio por corrida.
-// La conf envoltorio importa la original y solo cambia: outputDir de Allure, nombre de build y logs.
+// La conf envoltorio importa la original y solo cambia rutas propias de qach: outputDir de Allure y logs.
+// Capabilities y nombre de build quedan como los define el repo.
 import path from 'node:path';
 import { tokenizarComando, rellenar } from '../util/texto.js';
 import { errorUso } from '../salida.js';
@@ -7,6 +8,7 @@ import * as wdio from './wdio.js';
 import * as playwright from './playwright.js';
 
 // Variables que viajan solo en el proceso hijo de cada corrida (nunca en .env).
+// QACH_BUILD es una etiqueta interna de la corrida: qach no la usa como nombre visible en BrowserStack.
 export function variablesCorrida({ config, app, allureDir, build, runId, logsDir }) {
   const env = { QACH_RUN: runId, QACH_ALLURE_DIR: allureDir, QACH_BUILD: build, QACH_LOGS_DIR: logsDir };
   if (app) {

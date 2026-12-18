@@ -9,24 +9,18 @@ const sufijoImport = (estilo, ext) => {
 };
 
 export function contenidoWrapper({ importPath, cjs, ts, runId }) {
+  // Solo rutas propias de qach: capabilities y bstack:options (buildName incluido) quedan como las define el repo.
   const cuerpo = `const allureDir = process.env.QACH_ALLURE_DIR;
-const build = process.env.QACH_BUILD;
 const logsDir = process.env.QACH_LOGS_DIR;
 const conAllure = (r) => {
   if (r === 'allure') return ['allure', { outputDir: allureDir }];
   if (Array.isArray(r) && r[0] === 'allure') return ['allure', { ...(r[1] || {}), outputDir: allureDir }];
   return r;
 };
-const conBuild = (c) =>
-  c && typeof c === 'object' && build && (c['bstack:options'] || base.services?.some((s) => s === 'browserstack' || (Array.isArray(s) && s[0] === 'browserstack')))
-    ? { ...c, 'bstack:options': { ...(c['bstack:options'] || {}), buildName: build } }
-    : c;
 const config = {
   ...base,
   ...(logsDir ? { outputDir: logsDir } : {}),
   reporters: (base.reporters || []).map(conAllure),
-  capabilities: Array.isArray(base.capabilities) ? base.capabilities.map(conBuild) : conBuild(base.capabilities),
-  ...(base.commonCapabilities ? { commonCapabilities: conBuild(base.commonCapabilities) } : {}),
 };
 `;
   const encabezado = `${ts ? '// @ts-nocheck\n' : ''}// Generado por qach para la corrida ${runId}. Se borra al terminar. No editar ni versionar.\n`;

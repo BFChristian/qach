@@ -102,7 +102,8 @@ async function prepararPlan(ctx, repo) {
     corridas: unidades.map((specs) => {
       const id = idCorto('r');
       const feature = specs[0] ?? `tags ${tags}`;
-      const build = `qach ${slug(path.basename(String(feature).split(/:(?=\d+$)/)[0]).replace(/\.feature$|\.(spec|test)\..*$/, ''))}${app ? ` ${app}` : ''} ${id}`;
+      // Etiqueta interna de la corrida: sin la app (puede ser un id interno, como bs://…). El nombre visible del build es el del repo.
+      const build = `qach ${slug(path.basename(String(feature).split(/:(?=\d+$)/)[0]).replace(/\.feature$|\.(spec|test)\..*$/, ''))} ${id}`;
       return { id, feature, specs, build };
     }),
   };
@@ -119,7 +120,7 @@ async function prepararPlan(ctx, repo) {
       ? `Se suma al lote ${loteId} (${enLote.filter((c) => c.estado === 'corriendo').length} corriendo, ${enLote.filter((c) => c.estado === 'en-cola').length} en cola) · mismo reporte`
       : 'Lote nuevo',
     ...plan.corridas.flatMap((c, i) => [`${i + 1}. ${c.id} ${c.feature} → ${target}${app ? ` · app ${app}` : ''}${tags ? ` · tags ${tags}` : ''}`, `   ${mostrarComando(c.argv)}`]),
-    `Solo para esta corrida: ${variables.length ? variables.join(' · ') : 'sin variables extra'} · Allure y build propios (nunca toca .env)`,
+    `Solo para esta corrida: ${variables.length ? variables.join(' · ') : 'sin variables extra'} · Allure y logs propios; el build lo nombra la conf del repo (nunca toca .env)`,
     ...(ceremonia.length ? [`Ceremonia al lanzar: ${ceremonia.join(', ')}`] : []),
     `Con el sí del usuario: qach run --plan ${plan.id}`,
   ];

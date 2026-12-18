@@ -100,6 +100,8 @@ test('corridas apiladas: mismo lote, 2 en paralelo en BrowserStack y el resto en
   const dirsAllure = cs.map((c) => c.env.QACH_ALLURE_DIR);
   assert.equal(new Set(dirsAllure).size, 3);
   assert.equal(new Set(cs.map((c) => c.build)).size, 3);
+  // La etiqueta interna no lleva la app (puede ser un id interno de la plataforma, como bs://…)
+  assert.ok(cs.every((c) => c.app && !c.build.includes(c.app)), JSON.stringify(cs.map((c) => [c.build, c.app])));
   // Reintentos y build en el reporte
   const rep = await qach(dir, ['report', '--todo']);
   assert.match(texto(rep), /↻ Alta con plazo de 60 días · failed → passed/);

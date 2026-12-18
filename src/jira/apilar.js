@@ -93,7 +93,8 @@ export function apilarResumen(repo, key, resumen, extra = {}) {
     target: resumen.target,
     fecha,
     builds: resumen.buildUrl ? [resumen.buildUrl] : extra.build ? [extra.build] : [],
-    buildNombre: extra.buildNombre ?? resumen.build ?? null,
+    // La etiqueta interna de qach no es un build de BrowserStack: solo se muestra el nombre que pasó el usuario al importar.
+    buildNombre: extra.buildNombre ?? (resumen.importada ? resumen.build : null) ?? null,
     run: resumen.run,
     lote: resumen.lote,
     casos: todos,

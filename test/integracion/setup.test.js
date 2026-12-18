@@ -44,13 +44,16 @@ test('setup: agentes y skills en el perfil, modelos, MCP de Jira, variante Claud
   }
   assert.match(leer(home, '.copilot/agents/qach-explorar.agent.md'), /model: \['Claude Haiku 5\.5 \(copilot\)', 'GPT-6 Luna \(copilot\)', 'MAI Code 2 Flash \(copilot\)'\]/);
   // qach-jira escribe y lee solo lo que va a escribir; las búsquedas son de qach-analizar
-  assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /tools: \['read', 'execute', 'atlassian\/getJiraIssue', 'atlassian\/atlassianUserInfo', 'atlassian\/editJiraIssue'/);
+  assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /tools: \['read', 'execute', 'atlassian\/getAccessibleAtlassianResources', 'atlassian\/getJiraIssue', 'atlassian\/atlassianUserInfo', 'atlassian\/editJiraIssue'/);
+  // El sitio (cloudId) se resuelve una vez y queda en la config; la autoría sale de creator, pedido de forma explícita
+  assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /config set jira\.sitio/);
+  assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /`creator` en `fields` \(nunca `reporter`\)/);
   assert.doesNotMatch(leer(home, '.copilot/agents/qach-jira.agent.md'), /searchJiraIssuesUsingJql/);
   assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /--permiso <accountId del creador>/);
   assert.match(leer(home, '.copilot/agents/qach.agent.md'), /`qach run … --dry-run`/);
   assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /'atlassian\/createIssueLink'/);
   const analizar = leer(home, '.copilot/agents/qach-analizar.agent.md');
-  assert.match(analizar, /tools: \['read', 'execute', 'atlassian\/getJiraIssue', 'atlassian\/searchJiraIssuesUsingJql', 'atlassian\/getJiraIssueRemoteIssueLinks', 'atlassian\/searchConfluenceUsingCql', 'atlassian\/getConfluencePage'\]/);
+  assert.match(analizar, /tools: \['read', 'execute', 'atlassian\/getAccessibleAtlassianResources', 'atlassian\/getJiraIssue', 'atlassian\/searchJiraIssuesUsingJql', 'atlassian\/getJiraIssueRemoteIssueLinks', 'atlassian\/searchConfluenceUsingCql', 'atlassian\/getConfluencePage'\]/);
   assert.doesNotMatch(analizar, /editJiraIssue|createJiraIssue/);
   assert.match(analizar, /model: \['Claude Sonnet 5\.5 \(copilot\)'/);
 
@@ -136,11 +139,11 @@ test('setup --claude con el MCP de Atlassian en la config de Claude Code: lista 
   assert.match(texto(r), /Jira: sin MCP detectado/);
   assert.match(texto(r), /Jira en Claude Code: MCP "atlassian jira" detectado/);
   const jira = leer(home, '.claude/agents/qach-jira.md');
-  assert.match(jira, /\ntools: Read, Bash, mcp__atlassian_jira__getJiraIssue, mcp__atlassian_jira__atlassianUserInfo, mcp__atlassian_jira__editJiraIssue, /);
+  assert.match(jira, /\ntools: Read, Bash, mcp__atlassian_jira__getAccessibleAtlassianResources, mcp__atlassian_jira__getJiraIssue, mcp__atlassian_jira__atlassianUserInfo, mcp__atlassian_jira__editJiraIssue, /);
   assert.doesNotMatch(jira, /disallowedTools/);
   assert.match(jira, /Jira por MCP \(`atlassian jira`\)/);
   const analizar = leer(home, '.claude/agents/qach-analizar.md');
-  assert.match(analizar, /\ntools: Read, Bash, mcp__atlassian_jira__getJiraIssue, mcp__atlassian_jira__searchJiraIssuesUsingJql, mcp__atlassian_jira__getJiraIssueRemoteIssueLinks, mcp__atlassian_jira__searchConfluenceUsingCql, mcp__atlassian_jira__getConfluencePage\n/);
+  assert.match(analizar, /\ntools: Read, Bash, mcp__atlassian_jira__getAccessibleAtlassianResources, mcp__atlassian_jira__getJiraIssue, mcp__atlassian_jira__searchJiraIssuesUsingJql, mcp__atlassian_jira__getJiraIssueRemoteIssueLinks, mcp__atlassian_jira__searchConfluenceUsingCql, mcp__atlassian_jira__getConfluencePage\n/);
   assert.doesNotMatch(analizar, /editJiraIssue|createJiraIssue/);
   // La variante Copilot no cambia: sigue sin MCP
   assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /tools: \['read', 'execute'\]/);
@@ -163,6 +166,10 @@ test('detectarMcpJiraClaude: alcance local, .mcp.json del proyecto, usuario, for
   assert.equal(detectarMcpJiraClaude(env, proyecto).servidor, 'equipo-atl');
   claudeJson({ mcpServers: { jira: {} }, projects: { [proyecto]: { mcpServers: { github: {}, 'mi-atlassian': {} } } } });
   assert.equal(detectarMcpJiraClaude(env, proyecto).servidor, 'mi-atlassian');
+  // Variante local por stdio con mcp-remote hacia el endpoint remoto de Atlassian
+  claudeJson({});
+  fs.writeFileSync(path.join(proyecto, '.mcp.json'), JSON.stringify({ mcpServers: { rovo: { type: 'stdio', command: 'npx', args: ['-y', 'mcp-remote', 'https://mcp.atlassian.com/v2/mcp'] } } }));
+  assert.equal(detectarMcpJiraClaude(env, proyecto).servidor, 'rovo');
   assert.equal(detectarMcpJiraClaude({ ...env, QACH_MCP_JIRA: 'no' }, proyecto), null);
   assert.equal(detectarMcpJiraClaude({ ...env, QACH_MCP_JIRA: 'x' }, proyecto).servidor, 'x');
   assert.equal(toolClaude('atlassian jira.v2', 'getJiraIssue'), 'mcp__atlassian_jira_v2__getJiraIssue');

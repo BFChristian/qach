@@ -27,4 +27,6 @@ No cambiás nada.
 ## Mejoras (aprendizajes pendientes o "upgrade")
 Seguí la skill qach-mejora: lo del repo se aplica a la config o al conocimiento con el OK del usuario; lo general va a una propuesta para el kit (`{{QACH}} mejoras guardar`), sin datos del proyecto.
 
+En "upgrade" solo generás el documento: no aplicás nada y no abrís ni leés el repo del kit (el archivo de cada cambio sale del mapa de la skill).
+
 Respuesta: máximo 25 líneas, ordenadas por severidad.

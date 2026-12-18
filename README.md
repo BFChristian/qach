@@ -40,7 +40,7 @@ qach install
 ```
 Detecta el stack (WebdriverIO + Cucumber, Playwright o genérico), las confs, los targets (local y BrowserStack) y las rutas reales de features, steps y page objects. Lo que no puede detectar lo pregunta una sola vez y lo guarda en `.qach/config.json`. Es idempotente y no deja rastros en `git status`.
 
-La primera vez también ofrece, como opcionales, las preguntas que dependen de cómo trabaja cada equipo: proyecto de Jira, semántica de nombres de casos, plantillas propias, JQL del tablero para la regresión y espacios de Confluence. Lo que no contestes en ese momento se pregunta la primera vez que uses esa función.
+La primera vez también ofrece, como opcionales, las preguntas que dependen de cómo trabaja cada equipo: proyecto de Jira, el JQL que acota las búsquedas a tu equipo, semántica de nombres de casos, plantillas propias, JQL del tablero para la regresión, y espacios y páginas de Confluence donde buscar primero. Para la semántica y las plantillas alcanza con la key de un test set o de un bug real: qach lo lee y te propone el patrón o la plantilla. Lo que no contestes en ese momento se pregunta la primera vez que uses esa función.
 
 ## Uso en VS Code
 Elegí **qach** en el selector de agentes del chat y pedí:
@@ -85,7 +85,7 @@ Para un problema difícil, elegí un modelo fuerte en el selector solo para ese 
 - **Aprobación determinística:** `qach run … --dry-run` crea un plan (`p-xxxx`, vence a los 10 minutos) con el comando exacto, y `qach run --plan p-xxxx` corre ese plan y nada más. El agente lanza el plan solo después de tu "sí".
 - **Versión de app:** viaja como variable de entorno de la corrida. El `.env` no se toca nunca.
 - **Lotes:** lo que pidas mientras otra corrida está en curso se suma al mismo lote y al mismo reporte. BrowserStack corre 2 en paralelo y el resto espera en cola. Ninguna corrida pisa ni cancela a otra.
-- **Evidencia propia por corrida:** cada una tiene su carpeta de Allure y su nombre de build, puestos con una conf envoltorio temporal que importa la tuya sin modificarla.
+- **Evidencia propia por corrida:** cada una tiene su carpeta de Allure y de logs, puestas con una conf envoltorio temporal que importa la tuya sin modificarla. El nombre del build en BrowserStack es el que arma tu conf: qach no lo cambia ni le agrega la app ni ids internos (`bs://…`), que quedan como metadata de la corrida.
 - **Anti-loop:** sin polling. Los logs se filtran a 80 líneas como máximo, y las capturas requieren permiso (3 por lote como máximo). Si la misma falla se repite 2 veces, el CLI frena con salida 4.
 - **Ceremonia previa** (opcional): chequeos configurables, como VPN o ambiente, antes de lanzar. Si fallan, sale con código 3 y no corre nada.
 - **Reporte del lote:** escenarios, reintentos, causa de cada falla (con una tabla configurable, sin LLM), usuarios de los escenarios OK (con un hook del repo) y Allure combinado en un solo archivo.
@@ -155,12 +155,17 @@ La salida es corta (30 líneas como máximo, salvo `--todo`). Códigos de salida
 - `analisis/`, `casos/` y `regresion/`: análisis de historias, registro historia → test set → casos, y ciclos de regresión.
 - `hooks/usuarios.mjs`: de dónde sacar el usuario de cada escenario; se adapta a cada repo.
 - `runs/`, `jira/` y `auditorias/`: evidencia, textos e informes.
+- `mejoras/`: copia de los documentos de mejora generados en este repo.
+
+`install` crea `hooks/`, `runs/`, `planes/`, `jira/` y `auditorias/`; el resto aparece cuando usás cada función. Una carpeta vacía es una función que todavía no usaste, no un residuo: no hace falta borrarla.
 
 ## Pedir una mejora
 1. En el chat, dentro de tu repo de tests, corregí a qach cuando se equivoque: lo registra.
-2. Escribile **"qach upgrade"**. Deja un documento en `.qach/mejoras/` con la propuesta y todo lo registrado.
-3. Abrí el repo del kit, pegá el documento y pedí que lo apliquen. Revisá el diff y commiteá.
+2. Escribile **"qach upgrade"**. Deja un documento en `.qach/mejoras/` con la propuesta y los aprendizajes generales. Solo genera el documento: no abre ni toca el repo del kit.
+3. Abrí el repo del kit, pegá el documento más reciente y pedí que lo apliquen. Revisá el diff y commiteá.
 4. `qach setup`, y `qach mejoras aplicada <id>`.
+
+El documento no lleva nada del proyecto: las correcciones del repo (navegación, alcance, datos) y las fallas sin causa se aplican en el repo con `qach mejoras`. Cada documento nuevo reemplaza a los anteriores sin aplicar, así que alcanza con aplicar el último.
 
 Sin el agente, `qach upgrade` arma el documento solo con lo registrado.
 
@@ -198,6 +203,18 @@ qach setup --claude
 Instala los subagentes en `~/.claude/agents`, el agente principal como `/qach` y las skills en `~/.claude/skills`, un solo lugar que leen VS Code y Claude Code.
 
 El MCP de Atlassian se busca en la config de Claude Code (`~/.claude.json` y `.mcp.json`; solo la lee). Si está, `qach-jira` y `qach-analizar` quedan con una lista cerrada de tools (`mcp__<servidor>__…`). Si no está, por ejemplo porque usás el conector de Atlassian de claude.ai, que no figura en ningún archivo, heredan las herramientas de la sesión menos las que editan archivos.
+
+Si el conector no está disponible, también sirve el MCP remoto de Atlassian por stdio con `mcp-remote` (la autenticación es OAuth, en el navegador). Un `.mcp.json` en la raíz del repo, que creás vos (qach no lo crea ni lo edita):
+```json
+{
+  "mcpServers": {
+    "atlassian": { "type": "stdio", "command": "npx", "args": ["-y", "mcp-remote", "https://mcp.atlassian.com/v2/mcp"] }
+  }
+}
+```
+Después, `qach setup --claude`. En VS Code va en `.vscode/mcp.json` (bajo `servers`) y se detecta igual.
+
+Las tools del MCP piden el sitio (`cloudId`): la primera vez se obtiene con `getAccessibleAtlassianResources` y queda en `jira.sitio`.
 
 ## Desinstalar
 - En cada repo: `qach uninstall` conserva la evidencia y `qach uninstall --todo` borra `.qach/` y la exclusión.

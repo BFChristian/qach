@@ -233,13 +233,21 @@ export function preguntasPendientes(config) {
 export function preguntasOpcionales(config) {
   const p = [];
   if (!config.jira.proyecto) p.push('jira.proyecto — ¿Clave del proyecto de Jira? → qach config set jira.proyecto ABC');
+  if (!config.jira.filtro)
+    p.push(
+      'jira.filtro — ¿Qué JQL acota las búsquedas a tu equipo (proyecto, equipo, componentes)? Si tenés el link del tablero, el JQL está en el filtro del tablero. Ej.: project = ABC AND component = "Pagos" → qach config set jira.filtro "<jql>"',
+    );
   if (!config.casos.nombres.testCase)
     p.push(
-      'casos.nombres — ¿Cómo nombran test sets y test cases? Ej.: test set "{producto}" · caso "[{testSet}] {caso}" · error "[{testSet}] Error: {caso}" → qach config set casos.nombres.testCase "[{testSet}] {caso}" (ídem testSet y testCaseError) y un par de ejemplos reales con qach config agregar casos.ejemplos "<nombre>"',
+      'casos.nombres — ¿Cómo nombran test sets y test cases? Ej.: test set "{producto}" · caso "[{testSet}] {caso}" · error "[{testSet}] Error: {caso}" → qach config set casos.nombres.testCase "[{testSet}] {caso}" (ídem testSet y testCaseError) y un par de ejemplos reales con qach config agregar casos.ejemplos "<nombre>". También sirve la key de un test set real: se leen sus casos, se propone el patrón y se guarda con qach config set casos.referencia <KEY>',
     );
-  p.push('plantillas — ¿Tienen plantillas propias de historia de automatización, test set, test case o test plan? Pegalas y se guardan con qach plantilla set <nombre>; si no, se usan las base (qach plantilla lista).');
+  p.push(
+    'plantillas — ¿Tienen plantillas propias de bug, historia de automatización, test set, test case o test plan? Pegalas, o pasá la key de un issue real que sirva de ejemplo y se arma la plantilla a partir de él; se guardan con qach plantilla set <nombre>. Si no, se usan las base (qach plantilla lista).',
+  );
   if (!config.regresion.jql)
     p.push('regresion.jql — ¿Qué JQL trae las historias del ciclo de regresión? Ej.: project = {proyecto} AND sprint in openSprints() AND status = "<estado del tablero>" → qach config set regresion.jql "<jql>"');
   if (!config.confluence.espacios.length) p.push('confluence.espacios — ¿En qué espacios de Confluence está la documentación funcional? → qach config set confluence.espacios \'["ESP"]\'');
+  if (!config.confluence.paginas?.length)
+    p.push('confluence.paginas — ¿Hay una página o carpeta de Confluence donde buscar primero? Pasá su link o id → qach config set confluence.paginas \'["123456"]\'');
   return p;
 }

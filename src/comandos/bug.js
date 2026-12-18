@@ -44,7 +44,13 @@ export default async function bug(ctx) {
     actual: `- Falla en el paso: ${esc.paso ?? '(sin dato)'}\n- Error: ${esc.mensaje || '(sin mensaje)'}`,
     causa: esc.causa ?? 'Causa desconocida',
     frecuencia: `${esc.intentos.length} intento(s): ${esc.intentos.join(' → ')}`,
-    evidencia: [resumen.buildUrl ? `- Build: ${resumen.buildUrl}` : `- Build: ${r.build ?? '-'}`, `- Corrida qach: ${r.id} (lote ${r.lote})`, ...(esc.capturas ?? []).slice(0, 3).map((c) => `- Captura: ${rel(repo.raiz, c)}`)].join('\n'),
+    evidencia: [
+      resumen.buildUrl ? `- Build: ${resumen.buildUrl}` : r.importada && r.build ? `- Build: ${r.build}` : null,
+      `- Corrida qach: ${r.id} (lote ${r.lote})`,
+      ...(esc.capturas ?? []).slice(0, 3).map((c) => `- Captura: ${rel(repo.raiz, c)}`),
+    ]
+      .filter(Boolean)
+      .join('\n'),
   };
   const texto = rellenar(plantilla, datos);
   const destino = path.join(repo.rutas.jira, 'bugs', `${sello()}-${slug(esc.nombre)}.md`);

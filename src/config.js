@@ -22,16 +22,19 @@ export const DEFAULTS = Object.freeze({
     patronKey: '[A-Z][A-Z0-9]+-\\d+',
     ambiente: '',
     proyecto: '', // clave del proyecto (ej. ABC)
+    sitio: '', // cloudId o URL del sitio de Atlassian: el MCP lo pide en cada llamada (sale de getAccessibleAtlassianResources)
+    filtro: '', // fragmento de JQL que acota las búsquedas al equipo (proyecto, equipo, componentes)
     cuenta: '', // accountId de Jira del usuario: solo se editan los issues que creó él; en los demás, solo comentarios
     tipos: { bug: 'Bug', historia: 'Story', testPlan: 'Test Plan', testSet: 'Test Set', test: 'Test' },
     tipoLink: 'Relates', // tipo de link entre test plan e historias
   },
-  confluence: { espacios: [] }, // claves de espacios donde buscar documentación
+  confluence: { espacios: [], paginas: [] }, // espacios y páginas raíz (ids) donde buscar documentación primero
   xray: { modo: 'manual' }, // manual: qach deja el checklist de lo que se carga a mano en Xray
   casos: {
     // Semántica de nombres del proyecto. Variables: {producto} {testSet} {caso}
     nombres: { testSet: null, testCase: null, testCaseError: null },
     ejemplos: [], // nombres reales de referencia para imitar
+    referencia: null, // key de un test set real del que se infieren patrón y ejemplos
     requerirAntesDeAutomatizar: true, // regla: sin test set y test cases no se automatiza
   },
   regresion: {

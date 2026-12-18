@@ -9,8 +9,11 @@ description: Análisis funcional de una historia de Jira con su documentación d
 
 ## Leer (con MCP)
 1. `getJiraIssue <KEY>`: resumen, descripción, criterios de aceptación y links (épica, historias relacionadas, test sets y tests). Comentarios: solo los últimos 5, y solo si la descripción no alcanza.
-2. Confluence: `searchConfluenceUsingCql` con 2 o 3 términos de negocio de la historia, en los espacios de `{{QACH}} config get confluence.espacios` si hay. Leé como máximo 3 páginas con `getConfluencePage`, y de cada una solo las secciones relevantes.
+2. Confluence: `searchConfluenceUsingCql` con 2 o 3 términos de negocio de la historia. Primero bajo las páginas de `{{QACH}} config get confluence.paginas` (`ancestor in (<ids>)`), después en los espacios de `confluence.espacios` y recién después en todo el sitio. Leé como máximo 3 páginas con `getConfluencePage`, y de cada una solo las secciones relevantes.
 3. Sin MCP: pedí con `PREGUNTA:` que el usuario pegue la historia y la documentación.
+
+## Buscar en Jira
+Primero con el filtro del equipo: `({{QACH}} config get jira.filtro) AND <lo pedido>`. Ampliá a todo el sitio solo si no hay resultados suficientes, y decí que ampliaste. Sin filtro configurado, usá `project = <jira.proyecto>`.
 
 ## Escribir el análisis (máximo 80 líneas)
 ```

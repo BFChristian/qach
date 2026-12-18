@@ -117,7 +117,9 @@ export const toolClaude = (servidor, tool) => `mcp__${servidor.replace(/[^A-Za-z
 
 // Tools del MCP de Atlassian por agente (mínimo necesario). qach-analizar lee, consulta y busca; qach-jira escribe con el
 // sí del usuario y lee solo lo que va a escribir (descripción, creador, campos obligatorios, su propia cuenta).
+// Las dos necesitan getAccessibleAtlassianResources: cada tool pide el cloudId del sitio (jira.sitio).
 export const TOOLS_JIRA = [
+  'getAccessibleAtlassianResources',
   'getJiraIssue',
   'atlassianUserInfo',
   'editJiraIssue',
@@ -129,7 +131,14 @@ export const TOOLS_JIRA = [
   'getJiraProjectIssueTypesMetadata',
   'getVisibleJiraProjects',
 ];
-export const TOOLS_ANALIZAR = ['getJiraIssue', 'searchJiraIssuesUsingJql', 'getJiraIssueRemoteIssueLinks', 'searchConfluenceUsingCql', 'getConfluencePage'];
+export const TOOLS_ANALIZAR = [
+  'getAccessibleAtlassianResources',
+  'getJiraIssue',
+  'searchJiraIssuesUsingJql',
+  'getJiraIssueRemoteIssueLinks',
+  'searchConfluenceUsingCql',
+  'getConfluencePage',
+];
 
 // El script al que lleva un comando del PATH. En macOS y Linux npm link deja un symlink; en Windows, shims
 // (qach.cmd, qach.ps1 y uno de sh) que llaman a node con "<carpeta>\node_modules\<paquete>\bin\qach.js".

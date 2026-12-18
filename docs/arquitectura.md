@@ -66,10 +66,13 @@ VS Code (Copilot)                         Perfil del usuario              Repo d
 - La ceremonia previa y `validar.comandos` corren en `cmd.exe`, como los scripts de npm.
 
 ## Confs envoltorio
-`config/.qach-r-1a2b.wdio.bs.conf.ts` importa la conf original y solo sobreescribe:
+`config/.qach-r-1a2b.wdio.bs.conf.ts` importa la conf original y solo sobreescribe rutas propias de qach:
 - el `outputDir` del reporter de Allure, para que cada corrida tenga sus resultados;
-- `bstack:options.buildName`, para que cada corrida tenga su build;
 - el `outputDir` de los logs.
+
+Capabilities y `bstack:options` (incluido `buildName`) quedan como los define la conf del repo, así que BrowserStack muestra la misma nomenclatura que en una corrida manual. La app, la versión, el id de corrida y los ids internos de la plataforma (`bs://…`) quedan solo como metadata: `run.json`, las variables de la corrida y el reporte. `QACH_BUILD` es una etiqueta interna (`qach <feature> <id>`), sin la app.
+
+Los envoltorios no son fuente de configuración: se generan en cada corrida y se borran al terminar. Un cambio de conf va en la original, y solo con un pedido explícito.
 
 En Playwright cambia el `resultsDir` de `allure-playwright`. Se respeta el estilo de import del repo (`.js`, `.ts` o sin extensión) y el formato CJS o ESM. El patrón `.qach-*` está en `.git/info/exclude`.
 
@@ -94,8 +97,10 @@ Las reglas son determinísticas y comparten implementación:
 
 ## Jira y Confluence: quién hace qué
 El CLI no habla con Jira: no guarda credenciales ni hace llamadas de red. Los agentes leen y escriben con el MCP de Atlassian y le pasan al CLI los datos por stdin (historias, descripciones). El CLI devuelve borradores, validaciones y checklists determinísticos.
-- **qach-analizar** (nivel medio, solo lectura): `getJiraIssue`, `searchJiraIssuesUsingJql`, `getJiraIssueRemoteIssueLinks`, `searchConfluenceUsingCql` y `getConfluencePage`.
-- **qach-jira** (nivel barato): lo anterior de Jira, más `createJiraIssue`, `editJiraIssue`, `addCommentToJiraIssue`, `createIssueLink` y metadatos de tipos. Escribe solo con el borrador aprobado.
+- **qach-analizar** (nivel medio, solo lectura): `getJiraIssue`, `searchJiraIssuesUsingJql`, `getJiraIssueRemoteIssueLinks`, `searchConfluenceUsingCql` y `getConfluencePage`. Busca primero con el filtro del equipo (`jira.filtro`) y bajo las páginas de `confluence.paginas`, y amplía solo si no alcanza.
+- **qach-jira** (nivel barato): `getJiraIssue` (con `creator` pedido en `fields`, para el permiso), más `createJiraIssue`, `editJiraIssue`, `addCommentToJiraIssue`, `createIssueLink` y metadatos de tipos. Escribe solo con el borrador aprobado.
+- Los dos tienen `getAccessibleAtlassianResources`: cada tool pide el `cloudId` del sitio, que se resuelve una vez y queda en `jira.sitio`.
+- El MCP puede ser un conector o un servidor local por stdio (`mcp-remote` hacia el endpoint remoto de Atlassian): la detección lo reconoce por el nombre o por la URL.
 - **Xray**: los pasos de los tests y la pertenencia a test sets y test plans no se cargan con el API estándar de Jira. Con `xray.modo: manual`, qach los deja en el checklist.
 
 ## Selección de la regresión

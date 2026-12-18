@@ -13,6 +13,7 @@ Detalle por stack (leé solo la del stack del repo, que dice `{{QACH}} status`):
 - Pasos en el idioma que ya usa el repo, sin detalles de UI ("toco el botón azul") ni datos técnicos (selectores, ids).
 - Given es el estado, When es una acción y Then es un resultado observable. Un solo When por escenario, salvo flujos encadenados justificados.
 - Variaciones de datos: Scenario Outline con Examples, no escenarios copiados.
+- Los valores de Examples y los argumentos de los pasos van en el idioma del feature, sobre todo los que se interpolan en el nombre del escenario: nada de nombres que mezclen idiomas. El texto de la app que se valida (labels, mensajes) vive en los datos de prueba del repo, con clave en el idioma del feature, y el step lo resuelve desde ahí.
 - Background solo para precondiciones comunes a todos los escenarios del feature.
 - Tags: los que pide el repo (issue, suite, plataforma). Cada escenario tiene al menos uno, propio o heredado del feature.
 - Cada escenario automatizado lleva el tag del test case que cubre (`@KEY`, de `qach casos verificar`) y un nombre coherente con el del caso.
@@ -34,3 +35,4 @@ Detalle por stack (leé solo la del stack del repo, que dice `{{QACH}} status`):
 ## Archivos
 - No crear `.spec` ni `.test` en repos Gherkin.
 - No tocar las confs del runner sin un pedido explícito.
+- Nunca editar ni versionar las confs envoltorio `.qach-*`: las genera qach en cada corrida y las borra al terminar. Un cambio de conf va en la original.

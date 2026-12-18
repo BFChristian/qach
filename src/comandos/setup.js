@@ -63,6 +63,10 @@ function aClaude(plantilla, v, { comoSkill }) {
 
 // Tools y textos del MCP de Atlassian para cada variante. En Copilot las tools son <servidor>/<tool>; en Claude Code,
 // mcp__<servidor>__<tool>. Sin MCP en la config, en Claude Code puede haber igual un conector de claude.ai.
+// Cada tool del MCP de Atlassian pide el sitio (cloudId): se resuelve una vez y queda en la config del repo.
+const SITIO =
+  'Cada tool pide `cloudId`: usá `qach config get jira.sitio`. Si está vacío, `getAccessibleAtlassianResources` y `qach config set jira.sitio <url del sitio o cloudId>`; si hay más de un sitio, preguntá cuál con `PREGUNTA:`.';
+
 function valoresMcp(mcp, variante) {
   const claude = variante === 'claude';
   const tool = (t) => (claude ? toolClaude(mcp.servidor, t) : `${mcp.servidor}/${t}`);
@@ -71,8 +75,8 @@ function valoresMcp(mcp, variante) {
       mcp,
       toolsJira: TOOLS_JIRA.map(tool),
       toolsAnalizar: TOOLS_ANALIZAR.map(tool),
-      textoMcpAnalizar: `Jira y Confluence por MCP (\`${mcp.servidor}\`), solo lectura: \`getJiraIssue\`, \`searchJiraIssuesUsingJql\`, \`searchConfluenceUsingCql\`, \`getConfluencePage\`.`,
-      textoMcp: `Jira por MCP (\`${mcp.servidor}\`): leer con \`getJiraIssue\` solo lo que vas a escribir; escribir con \`createJiraIssue\`, \`addCommentToJiraIssue\` o \`editJiraIssue\` (este, solo en issues del usuario), siempre con el texto aprobado.`,
+      textoMcpAnalizar: `Jira y Confluence por MCP (\`${mcp.servidor}\`), solo lectura: \`getJiraIssue\`, \`searchJiraIssuesUsingJql\`, \`searchConfluenceUsingCql\`, \`getConfluencePage\`. ${SITIO}`,
+      textoMcp: `Jira por MCP (\`${mcp.servidor}\`): leer con \`getJiraIssue\` solo lo que vas a escribir; escribir con \`createJiraIssue\`, \`addCommentToJiraIssue\` o \`editJiraIssue\` (este, solo en issues del usuario), siempre con el texto aprobado. ${SITIO}`,
     };
   }
   const pegar = 'pedí con `PREGUNTA:` que el usuario pegue la historia (descripción y criterios) y los textos o links de la documentación.';
@@ -82,10 +86,10 @@ function valoresMcp(mcp, variante) {
     toolsJira: [],
     toolsAnalizar: [],
     textoMcpAnalizar: claude
-      ? `Sin MCP de Atlassian en la config de Claude Code. Si en la sesión tenés tools de Jira y Confluence de un conector (\`getJiraIssue\`, \`searchJiraIssuesUsingJql\`, \`searchConfluenceUsingCql\`, \`getConfluencePage\`), usalas solo para leer. Si no, ${pegar}`
+      ? `Sin MCP de Atlassian en la config de Claude Code. Si en la sesión tenés tools de Jira y Confluence de un conector (\`getJiraIssue\`, \`searchJiraIssuesUsingJql\`, \`searchConfluenceUsingCql\`, \`getConfluencePage\`), usalas solo para leer. ${SITIO} Si no, ${pegar}`
       : `Sin MCP de Atlassian: ${pegar}`,
     textoMcp: claude
-      ? `Sin MCP de Jira en la config de Claude Code. Si en la sesión tenés tools de Jira de un conector (\`getJiraIssue\`, \`editJiraIssue\`, \`createJiraIssue\`…), usalas con estas mismas reglas. Si no, ${markdown} Si el usuario quiere el MCP, que lo agregue en Claude Code (\`claude mcp add\`) y vuelva a correr \`qach setup --claude\`.`
+      ? `Sin MCP de Jira en la config de Claude Code. Si en la sesión tenés tools de Jira de un conector (\`getJiraIssue\`, \`editJiraIssue\`, \`createJiraIssue\`…), usalas con estas mismas reglas. ${SITIO} Si no, ${markdown} Si el usuario quiere el MCP, que lo agregue en Claude Code (\`claude mcp add\`, o el MCP remoto de Atlassian por stdio con \`mcp-remote\`) y vuelva a correr \`qach setup --claude\`.`
       : `Sin MCP de Jira: ${markdown} Si el usuario quiere el MCP, que lo configure en VS Code y vuelva a correr \`qach setup\`.`,
   };
 }

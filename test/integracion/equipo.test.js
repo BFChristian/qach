@@ -19,6 +19,8 @@ test('install ofrece una sola vez las preguntas opcionales de Jira, casos y regr
   assert.equal(r1.codigo, EXIT.OK, texto(r1));
   assert.match(texto(r1), /PREGUNTA \(opcional\): casos\.nombres — ¿Cómo nombran test sets y test cases\?/);
   assert.match(texto(r1), /PREGUNTA \(opcional\): regresion\.jql/);
+  assert.match(texto(r1), /PREGUNTA \(opcional\): jira\.filtro/);
+  assert.match(texto(r1), /PREGUNTA \(opcional\): plantillas — ¿Tienen plantillas propias de bug/);
   const r2 = await qach(dir, ['install']);
   assert.doesNotMatch(texto(r2), /opcional/);
   assert.equal(gitStatus(dir), '');
@@ -161,12 +163,23 @@ test('mejora continua: aprendizajes del repo y generales, propuesta y aplicado',
   assert.match(r, /Generales \(1\)[\s\S]*preguntar el canal \(app o web\) \(qach-mobile-\w+\)/);
   assert.match(r, /×2 Error: sesión vencida #/);
 
-  const g = await qach(dir, ['mejoras', 'guardar'], { env, stdin: '# Propuesta de mejoras qach\n| 1 | Preguntar el canal | skills/qach-casos/SKILL.md | … | … |' });
-  const id = /Documento (\d{8}-\d{6}) guardado/.exec(texto(g))[1];
-  assert.match(texto(g), /1 aprendizajes generales quedan "en propuesta"/);
-  assert.match(texto(await qach(dir, ['mejoras', 'mostrar'], { env })), /^# Documento de mejora[\s\S]*# Propuesta de mejoras qach/);
-  assert.match(fs.readFileSync(path.join(env.QACH_HOME, '.config/qach/aprendizajes.md'), 'utf8'), new RegExp(`\\| en propuesta ${id} \\|`));
-  assert.match(texto(await qach(dir, ['mejoras', 'aplicada', id], { env })), /1 aprendizajes generales marcados como aplicados/);
+  const g1 = await qach(dir, ['mejoras', 'guardar'], { env, stdin: '# Propuesta de mejoras qach\n| 1 | Preguntar el canal | skills/qach-casos/SKILL.md | … | … |' });
+  const id1 = /Documento (\d{8}-\d{6}(?:-\d+)?) guardado/.exec(texto(g1))[1];
+  assert.match(texto(g1), /1 aprendizajes generales quedan "en propuesta"/);
+  assert.match(fs.readFileSync(path.join(env.QACH_HOME, '.config/qach/aprendizajes.md'), 'utf8'), new RegExp(`\\| en propuesta ${id1} \\|`));
+
+  // Un segundo documento reemplaza al primero: lleva lo que estaba en propuesta y lo nuevo, y aplicarlo cierra todo.
+  await qach(dir, ['decision', 'Los nombres de build los define el repo', '--alcance', 'kit'], { env });
+  const g = await qach(dir, ['mejoras', 'guardar'], { env, stdin: '# Propuesta de mejoras qach\n| 1 | Preguntar el canal | … | … | … |\n| 2 | Build del repo | … | … | … |' });
+  const id = /Documento (\d{8}-\d{6}(?:-\d+)?) guardado/.exec(texto(g))[1];
+  assert.notEqual(id, id1);
+  assert.match(texto(g), /2 aprendizajes generales quedan "en propuesta"[\s\S]*Reemplaza a /);
+  const doc = texto(await qach(dir, ['mejoras', 'mostrar'], { env }));
+  assert.match(doc, /^# Documento de mejora[\s\S]*Reemplaza a [\s\S]*# Propuesta de mejoras qach[\s\S]*preguntar el canal[\s\S]*nombres de build/);
+  // Nada del proyecto: ni correcciones del repo, ni su origen, ni fallas sin causa
+  assert.doesNotMatch(doc, /Los escenarios de error van en un feature aparte|ABC-123|qach-mobile-|sesión vencida|correcciones de este repo|Fallas sin causa/);
+  assert.match(texto(await qach(dir, ['mejoras', 'aplicada', id1], { env })), /0 aprendizajes[\s\S]*fue reemplazado por /);
+  assert.match(texto(await qach(dir, ['mejoras', 'aplicada', id], { env })), /2 aprendizajes generales marcados como aplicados/);
   assert.match(texto(await qach(dir, ['mejoras', 'aplicada', 'repo'], { env })), /1 aprendizajes del repo marcados como aplicados/);
   assert.match(fs.readFileSync(path.join(dir, '.qach/decisiones.md'), 'utf8'), /\| ABC-123 \| aplicado \d\d\/\d\d\/\d{4} \|/);
   assert.doesNotMatch(texto(await qach(dir, ['status'], { env })), /Aprendizajes pendientes/);

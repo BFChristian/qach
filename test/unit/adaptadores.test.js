@@ -24,24 +24,28 @@ test('wdio: import según el estilo del repo y CJS/ESM', () => {
   assert.throws(() => wdio.preparar({ ...base, config: {}, t: {} }), /no tiene conf/);
 });
 
-test('wdio: el envoltorio cambia solo outputDir de Allure y el build de BrowserStack', async () => {
+test('wdio: el envoltorio cambia solo outputDir de Allure y conserva capabilities y build del repo', async () => {
   const dir = tmp();
   fs.writeFileSync(
     path.join(dir, 'wdio.bs.conf.mjs'),
     `export const config = {
   services: ['browserstack'],
   reporters: ['spec', ['allure', { outputDir: 'allure-results', disableWebdriverStepsReporting: true }]],
-  capabilities: [{ platformName: 'Android', 'bstack:options': { deviceName: 'Pixel' } }],
+  capabilities: [{ platformName: 'Android', 'appium:app': 'bs://abc123', 'bstack:options': { deviceName: 'Pixel', buildName: 'proyecto-uat-' + Date.now() } }],
   maxInstances: 3,
 };\n`,
   );
   const { wrapper } = wdio.preparar({ config: {}, target: 'bs', t: { conf: 'wdio.bs.conf.mjs' }, specs: [], runId: 'r-9' });
   fs.writeFileSync(path.join(dir, path.basename(wrapper.ruta)), wrapper.contenido);
   process.env.QACH_ALLURE_DIR = '/tmp/qach/r-9/allure-results';
-  process.env.QACH_BUILD = 'qach r-9 · alta';
+  process.env.QACH_BUILD = 'qach alta r-9';
+  const { config: base } = await import(pathToFileURL(path.join(dir, 'wdio.bs.conf.mjs')).href);
   const { config } = await import(pathToFileURL(path.join(dir, path.basename(wrapper.ruta))).href);
   assert.deepEqual(config.reporters, ['spec', ['allure', { outputDir: '/tmp/qach/r-9/allure-results', disableWebdriverStepsReporting: true }]]);
-  assert.deepEqual(config.capabilities[0]['bstack:options'], { deviceName: 'Pixel', buildName: 'qach r-9 · alta' });
+  // El nombre de build lo arma la conf del repo (acá, con su sello de hora); qach no lo pisa ni le agrega la app.
+  assert.equal(config.capabilities, base.capabilities);
+  assert.match(config.capabilities[0]['bstack:options'].buildName, /^proyecto-uat-\d+$/);
+  assert.doesNotMatch(wrapper.contenido, /buildName|QACH_BUILD|capabilities/);
   assert.equal(config.maxInstances, 3);
   delete process.env.QACH_ALLURE_DIR;
   delete process.env.QACH_BUILD;

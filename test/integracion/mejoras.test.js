@@ -7,16 +7,21 @@ import { buscarTests } from '../../src/buscar.js';
 import { contextoRepo } from '../../src/config.js';
 import { EXIT } from '../../src/salida.js';
 
-test('mejoras documento: junta lo registrado dentro del repo sin ensuciar git', async () => {
+test('mejoras documento: solo aprendizajes generales, sin datos del repo y sin ensuciar git', async () => {
   const dir = repoTemporal('mobile');
   const env = { QACH_HOME: homeTemporal() };
   await qach(dir, ['install'], { env });
   await qach(dir, ['decision', 'entrar por la pestaña Cuentas'], { env });
+  await qach(dir, ['decision', 'Las confs envoltorio no se editan', '--alcance', 'kit'], { env });
   const r = await qach(dir, ['upgrade'], { env });
   assert.equal(r.codigo, EXIT.OK, texto(r));
   const carpeta = path.join(dir, '.qach/mejoras');
   const [archivo] = fs.readdirSync(carpeta);
-  assert.match(fs.readFileSync(path.join(carpeta, archivo), 'utf8'), /entrar por la pestaña Cuentas/);
+  const doc = fs.readFileSync(path.join(carpeta, archivo), 'utf8');
+  assert.match(doc, /Las confs envoltorio no se editan/);
+  // La navegación de la app es del repo: queda en qach mejoras, no en el documento para el kit
+  assert.doesNotMatch(doc, /pestaña Cuentas/);
+  assert.match(texto(await qach(dir, ['mejoras'], { env })), /Del repo \(1\)[\s\S]*pestaña Cuentas/);
   assert.equal(gitStatus(dir), '');
 });
 

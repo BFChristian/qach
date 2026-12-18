@@ -86,7 +86,8 @@ export async function resumirCorrida(repo, run, dirRun) {
     corrida: { id: run.id, target: run.target, app: run.app, dir: dirRun },
     log,
   });
-  return { run: run.id, lote: run.lote, feature: run.feature, target: run.target, app: run.app, build: run.build, inicio: run.inicio, fin: run.fin, codigoSalida: run.codigoSalida, ...base };
+  // build: en las corridas de qach es una etiqueta interna; en las importadas, el nombre que pasó el usuario.
+  return { run: run.id, lote: run.lote, feature: run.feature, target: run.target, app: run.app, build: run.build, importada: Boolean(run.importada), inicio: run.inicio, fin: run.fin, codigoSalida: run.codigoSalida, ...base };
 }
 
 export function estadoFinal(resumen, codigo, cancelada, error) {
