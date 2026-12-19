@@ -122,3 +122,9 @@ export function abrirEnSistema(ruta, env = process.env) {
     return false;
   }
 }
+
+export function copiarPortapapeles(texto) {
+  const opciones = process.platform === 'darwin' ? [['pbcopy', []]] : process.platform === 'win32' ? [['clip', []]] : [['wl-copy', []], ['xclip', ['-selection', 'clipboard']]];
+  for (const [cmd, args] of opciones) if (ejecutarSync(cmd, args, { input: texto }).codigo === 0) return true;
+  return false;
+}

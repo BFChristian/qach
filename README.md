@@ -53,6 +53,12 @@ Elegí **qach** en el selector de agentes del chat y pedí:
 | (después de una corrida con fallas) | Un paso por vez y siempre preguntando: "¿Las analizo?" → diagnóstico con el link de la sesión de cada falla → "¿Armo el bug?" o el veredicto (ambiente, datos, flaky, test) → "¿Lo creo en Jira?". |
 | "¿Cómo le fue a la 1.2.0?" | `qach report --app 1.2.0`: las fallas de esa versión en todos los lotes, agrupadas por causa. |
 | "¿Cómo va?" | Un solo `qach status`. |
+| "¿En qué estado está el usuario 123?" | `qach query usuario 123`: una consulta de solo lectura de tu colección, fuera del repo, con los campos que pediste y los secretos tapados. |
+| "¿Qué porcentaje está automatizado?" | `qach coverage --summary`: escenarios activos y excluidos por tag de feature, y el % automatizado de cada test set. |
+| "Cambió la pantalla de login" (con el XML de Appium Inspector) | `qach screen login.xml --page <screen object>`: qué selectores siguen, cuáles ya no están y qué elementos son nuevos. El XML no pasa por el modelo. |
+| "Prepará el PR" | `qach pr`: avisa si la rama está atrasada, sin pushear, con submódulos sin subir o archivos sin commitear, y deja el borrador de la descripción. No crea el PR. |
+| "Después lo vemos" | Lo anota con `qach todo` y te lo recuerda en `status` hasta que se cierra. |
+| "Me faltan variables en el .env" | `qach doctor` compara los nombres de las claves con `.env.example`, sin mostrar valores ni editar. |
 | "¿De qué se trata ABC-123?" | Lee la historia y su documentación en Confluence, te la explica, guarda el análisis y sugiere casos con la semántica de tu equipo. |
 | "Automatizá ABC-123" | Primero verifica que la historia tenga test set y test cases; si no, los arma con vos y los crea en Jira con tu sí. Después: historia de automatización, cobertura, diseño, implementación y revisión. |
 | "Test nuevo para …" | Cobertura existente → diseño (lo aprobás) → implementación → validación → revisión. |
@@ -105,6 +111,28 @@ Para un problema difícil, elegí un modelo fuerte en el selector solo para ese 
 - la línea "📎 Pegá acá la captura o el video" en la descripción;
 - la frecuencia, también entre corridas con la misma versión.
 
+## Consultas de datos (solo lectura)
+Las consultas que usás para mirar el estado de los datos de prueba (un usuario, sus cuentas, un flag) viven en tu perfil, fuera de todo repo, porque son de tu proyecto y no del kit:
+- `~/.config/qach/consultas/<colección>.http`: el formato de REST Client de VS Code, así también las podés correr a mano.
+- `~/.config/qach/consultas/.env`: hosts y credenciales.
+- `consultas.colecciones` en la config del repo dice cuáles usa ese repo (sin valor, todas).
+
+```http
+### usuario
+# descripcion: Estado y cuentas de un usuario por documento
+# campos: id, estado, cuentas[].tipo
+GET {{$dotenv USUARIOS_HOST}}/usuarios/{{documento}}
+Authorization: Bearer {{$dotenv USUARIOS_TOKEN}}
+
+### usuario-herramienta
+# descripcion: La vista de la herramienta del equipo
+# comando: node ~/herramientas/datos/cli.js show {{documento}} --json
+```
+
+- Solo `GET` (o un `# comando:` que marcás vos como de solo lectura): lo que crea o cambia datos sigue en tu herramienta.
+- El agente ve una línea por consulta (`qach query --list`) y el resultado recortado a los `# campos:`. Nunca ve la URL, los headers ni el `.env`, y cualquier valor del `.env` que aparezca en una respuesta sale como `***`.
+- Las variables que no están en el archivo ni en el `.env` son los parámetros: `qach query usuario 123` o `qach query usuario documento=123`.
+
 ## Jira
 `qach jira ABC-101` asocia el lote al issue. Desde ese momento, cada corrida regenera `.qach/jira/ABC-101.md`, que contiene:
 - una tabla de features;
@@ -125,6 +153,15 @@ qach import --results allure-results --since 15:20 --jira ABC-101
 - **Plantillas por equipo**: historia de automatización, test set, test case, test plan y bug. `qach template set <nombre>` guarda la de tu equipo y, si no hay, se usa la base.
 - **Regla de calidad**: sin test set y test cases no se automatiza. `qach cases verify <KEY>` es el gate: si faltan, primero análisis, después casos y después el alta en Jira.
 - **Análisis guardado**: el análisis de cada historia queda en `.qach/analisis/` y se reutiliza para casos y automatización sin volver a leer Jira ni Confluence.
+
+## Antes del PR
+`qach pr` revisa la rama contra la base (`pr.base`, o la de `origin/HEAD`) y deja el borrador en `.qach/pr/`:
+- avisa si la rama está atrasada (según el último fetch; `--fetch` lo actualiza), si tiene commits sin pushear o archivos sin commitear, y si un submódulo quedó en un commit sin registrar, con cambios o sin subir a su remoto;
+- el borrador usa la plantilla `pr` del equipo (`qach template set pr`) con la key de la rama, los commits, los archivos por tipo y la última corrida de cada feature tocado, con el link del build;
+- `--copy` lo deja en el portapapeles. No crea el PR ni pushea.
+
+## Cobertura por test set
+`qach coverage --summary` cuenta los escenarios (con los Outline expandidos) activos y excluidos según los tags del target por defecto, agrupados por los tags de feature con forma de key. Para cada test set registrado (`qach cases register`) da el % automatizado: un caso está automatizado si algún escenario tiene su tag `@KEY`. Para uno que no está registrado, qach-analyst trae sus casos de Jira y se pasan con `--set <KEY> --cases <K1,K2,…>`.
 
 ## Ciclo de regresión
 Al arrancar el sprint ("arranca la regresión"):
@@ -152,13 +189,17 @@ Al arrancar el sprint ("arranca la regresión"):
 | `setup [--claude] [--remove]` | Agentes y skills en tu perfil |
 | `install` · `uninstall [--all]` · `doctor` | Preparar, quitar y revisar qach en el repo |
 | `status` · `map` · `knowledge` | Estado, mapa del repo y conocimiento |
-| `find` · `coverage` | Buscar features y cobertura existente por paso |
+| `find` · `coverage [--summary]` | Buscar features, cobertura existente por paso y % automatizado por test set |
+| `screen <xml> [--page]` | Pantalla de Appium Inspector contra un page object |
+| `query [--list]` | Consultas de datos de solo lectura, desde tu colección fuera del repo |
 | `run --dry-run` · `run --plan` · `cancel` | Corridas |
 | `report [--app <versión>]` · `logs` · `screenshots` · `verdict` · `import` | Resultados y veredictos |
 | `validate --changed` · `audit [--since]` | Calidad del código de tests |
 | `jira` · `bug` · `titles` | Textos para Jira |
 | `analysis` · `cases` · `template` | Historias, test sets y test cases, plantillas del equipo |
 | `regression` | Ciclo de regresión: JQL, núcleo, borrador del test plan, checklist |
+| `pr [--fetch] [--copy]` | Chequeos de la rama y borrador de la descripción del PR |
+| `todo` | Pendientes para después, visibles en `status` |
 | `config` · `models` · `decision` · `improvements` | Configuración, aprendizajes y mejora continua |
 
 Los nombres de agentes, skills, comandos, subcomandos y flags están en inglés; la config y lo que qach te muestra siguen en español. Los nombres de antes en español (`mejoras aplicada`, `--fusionar`…) siguen andando por un tiempo.
@@ -166,12 +207,13 @@ Los nombres de agentes, skills, comandos, subcomandos y flags están en inglés;
 La salida es corta (30 líneas como máximo, salvo `--all`). Códigos de salida: **0** ok · **1** falla · **2** hay que preguntarte algo · **3** falló la ceremonia previa · **4** presupuesto agotado o freno · **64** error de uso.
 
 ## Qué guarda `.qach/` en cada repo
-- `config.json`: stack, rutas, targets, versión de app, alias, causas, glosario, ceremonia, presupuesto, archivos protegidos, y cómo trabaja el equipo (Jira, semántica de casos, regresión).
+- `config.json`: stack, rutas, targets, versión de app, alias, causas, glosario, ceremonia, presupuesto, archivos protegidos y compartidos, y cómo trabaja el equipo (Jira, semántica de casos, regresión, base de los PR, colecciones de consultas).
 - `conocimiento.md`, `decisiones.md` y `titulos.json`.
 - `plantillas/`: las plantillas propias del equipo.
 - `analisis/`, `casos/` y `regresion/`: análisis de historias, registro historia → test set → casos, y ciclos de regresión.
 - `hooks/usuarios.mjs`: de dónde sacar el usuario de cada escenario; se adapta a cada repo.
 - `runs/`, `jira/` y `auditorias/`: evidencia, textos e informes.
+- `pendientes.json` y `pr/`: lo que quedó para después y los borradores de PR.
 - `mejoras/`: copia de los documentos de mejora generados en este repo.
 
 `install` crea `hooks/`, `runs/`, `planes/`, `jira/` y `auditorias/`; el resto aparece cuando usás cada función. Una carpeta vacía es una función que todavía no usaste, no un residuo: no hace falta borrarla.
@@ -200,13 +242,15 @@ En `.qach/config.json`:
 En los **User settings** de VS Code:
 ```json
 "chat.tools.terminal.autoApprove": {
-  "/^(qach|node \"[^\"]*qach\\.js\") (status|mapa|find|cobertura|report|logs)\\b[^;&|<>`$]*$/": true
+  "/^(qach|node \"[^\"]*qach\\.js\") (status|map|find|coverage|report|logs|doctor)\\b[^;&|<>`$]*$/": true
 }
 ```
 
 ## Límites que qach respeta
 - No commitea ni pushea.
 - No toca `.env`, `commons/`, los `protegidos` de la config ni tus cambios sin commitear.
+- El código compartido (`compartidos` en la config; `install` suma los submódulos) se toca solo con tu OK, después de listar quién lo usa: `validate --changed` avisa.
+- Cambio mínimo: no refactoriza de paso, no agrega comentarios obvios ni borra lo que queda en desuso (te lo lista); si la tarea crece más de lo pedido, frena y te avisa.
 - Ninguna corrida real sin tu sí, y nada se escribe en Jira sin tu sí sobre el texto exacto.
 - En Jira solo edita lo que creaste vos; en los issues ajenos solo comenta.
 - No modifica la configuración de MCP (el `mcp.json` de VS Code ni la de Claude Code).

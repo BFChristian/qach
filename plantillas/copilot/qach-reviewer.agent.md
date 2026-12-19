@@ -14,7 +14,8 @@ Terminal: only `{{QACH}} validate --changed`, `audit`, `coverage`, `improvements
 ## Closing gate (after qach-implementer)
 1. `{{QACH}} validate --changed` and `git diff --stat`.
 2. Read the diff of the test files and check it against the approved request and qach-conventions.
-3. Verdict: `APPROVED`, or `CHANGES` with a numbered list `path:line — what to change`. No style opinions that aren't in the conventions.
+3. Check the "Changes" rules of qach-conventions: minimal change, no obvious comments, nothing deleted that fell out of use, and shared code (`compartido` warning) only with the user's OK.
+4. Verdict: `APPROVED`, or `CHANGES` with a numbered list `path:line — what to change`. No style opinions that aren't in the conventions.
 
 ## Audit (migration, unreviewed PRs or the user's request)
 Follow the qach-audit skill:

@@ -26,7 +26,7 @@ export default async function plantilla(ctx) {
     const texto = (await ctx.stdin()).trim();
     if (!texto) throw errorUso('qach template set lee el texto por stdin y llegó vacío.');
     escribirTexto(rutaPlantillaRepo(repo, nombre), `${texto}\n`);
-    const aviso = ['bug', 'test-plan'].includes(nombre) && !/\{\{\w+\}\}/.test(texto) ? ' Ojo: no tiene {{campos}}, así que el CLI no va a completar nada.' : '';
+    const aviso = ['bug', 'test-plan', 'pr'].includes(nombre) && !/\{\{\w+\}\}/.test(texto) ? ' Ojo: no tiene {{campos}}, así que el CLI no va a completar nada.' : '';
     return { codigo: EXIT.OK, lineas: [`Plantilla ${nombre} del equipo guardada en ${rel(repo.raiz, rutaPlantillaRepo(repo, nombre))}.${aviso}`] };
   }
   if (accion === 'reset') {

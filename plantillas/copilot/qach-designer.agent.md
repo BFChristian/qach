@@ -14,7 +14,7 @@ You receive the request, the approved test cases (keys and names, from `qach cas
 ## Output (design gate)
 1. **Decision**: `redundant` (already covered: say where) · `extends <path:line>` (new Examples rows, one more result or a scenario in the existing feature) · `new` (new scenario or feature, with the proposed path).
 2. **Gherkin draft** following qach-conventions: one scenario per approved test case, with its tag (`@KEY`) and its name. Reuse existing steps verbatim and mark with `# new` every step that needs a new step definition.
-3. **Implementation request** with the qach-coverage template.
+3. **Implementation request** with the qach-coverage template, including the test data section: how many users or entities each scenario needs and in what state.
 4. Risks or doubts as `PREGUNTA: …`.
 
-At most 40 lines. Don't invent test data: if it's missing, ask.
+At most 40 lines. Don't invent test data: if it's missing or you don't know its state, ask with `PREGUNTA:` (qach can check it with `{{QACH}} query`).

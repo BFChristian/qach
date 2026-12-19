@@ -333,6 +333,9 @@ export function detectar(raiz) {
   }
   det.rutas.pageObjects = [...dirsPo].sort();
 
+  // Los submódulos son código compartido con otros repos: validate avisa si se tocan.
+  det.compartidos = [...leerTexto(path.join(raiz, '.gitmodules'), '').matchAll(/^\s*path\s*=\s*(.+?)\s*$/gm)].map((m) => `${m[1].replace(/\/$/, '')}/`);
+
   const nombresTargets = Object.keys(det.targets);
   det.targetDefault = nombresTargets.find((t) => t.startsWith('browserstack')) ?? nombresTargets[0] ?? null;
   return det;

@@ -5,8 +5,16 @@ import { archivosCambiados, archivosTrackeados } from '../util/git.js';
 import { ejecutarShellSync } from '../util/proc.js';
 import { EXIT, errorUso } from '../salida.js';
 
-// ".env.*" → /^(.*\/)?\.env\.[^/]*$/ ; "test/data/users.ts" → coincidencia exacta
-const globARegex = (g) => new RegExp(`^${g.includes('/') ? '' : '(.*/)?'}${g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')}$`);
+// ".env.*" → cualquier carpeta · "test/data/users.ts" → exacta · "commons/" → la carpeta (o el submódulo) entera · "**" → cualquier ruta
+export const globARegex = (g) => {
+  const carpeta = g.endsWith('/');
+  const cuerpo = (carpeta ? g.slice(0, -1) : g)
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*\*/g, '\u0000')
+    .replace(/\*/g, '[^/]*')
+    .replace(/\u0000/g, '.*');
+  return new RegExp(`^${g.includes('/') ? '' : '(.*/)?'}${cuerpo}${carpeta ? '(/.*)?' : ''}$`);
+};
 
 export default async function validar(ctx) {
   const repo = contextoRepo(ctx.cwd);
@@ -16,12 +24,15 @@ export default async function validar(ctx) {
   const todos = archivosCambiados(repo.raiz);
   const protegidos = (repo.config.protegidos ?? []).map(globARegex);
   const tocados = todos.filter((f) => protegidos.some((re) => re.test(f)));
+  const compartidos = (repo.config.compartidos ?? []).map(globARegex);
+  const compartidosTocados = todos.filter((f) => !tocados.includes(f) && compartidos.some((re) => re.test(f)));
   const cambiados = todos.filter(enTests);
-  if (!cambiados.length && !tocados.length) return { codigo: EXIT.OK, lineas: ['No hay archivos de tests cambiados.'] };
+  if (!cambiados.length && !tocados.length && !compartidosTocados.length) return { codigo: EXIT.OK, lineas: ['No hay archivos de tests cambiados.'] };
   const trackeados = new Set(archivosTrackeados(repo.raiz));
   const nuevos = cambiados.filter((f) => !trackeados.has(f));
   const hallazgos = [
     ...tocados.map((f) => ({ sev: 'error', regla: 'protegido', ruta: f, linea: 0, mensaje: 'Archivo protegido modificado (config protegidos): revertí el cambio.' })),
+    ...compartidosTocados.map((f) => ({ sev: 'aviso', regla: 'compartido', ruta: f, linea: 0, mensaje: 'Código compartido (config compartidos): listá quién lo usa y confirmá el cambio con el usuario antes de dejarlo.' })),
     ...(cambiados.length ? analizar(repo, { alcance: cambiados, modo: 'validar', nuevos }) : []),
   ];
   const r = resumenHallazgos(hallazgos);

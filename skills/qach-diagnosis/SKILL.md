@@ -20,7 +20,7 @@ description: Diagnosis of failed runs with filtered reports, a table of known ca
 | Timeout | wait exhausted | check the wait condition or performance; don't raise timeouts blindly |
 | Assertion | expected / received | compare with the acceptance criterion: bug or outdated test? |
 | Undefined step | undefined step | the step definition is missing or the text doesn't match |
-| Data | user blocked, no balance | ask the user for other data |
+| Data | user blocked, no balance | check it with `{{QACH}} query` if there is a query for it (`--list`); otherwise ask the user for other data |
 
 The repo's own causes are added in the config (`causas`, with a regex pattern and a cause) and take priority over these.
 

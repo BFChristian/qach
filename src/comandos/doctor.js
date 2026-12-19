@@ -1,4 +1,4 @@
-// qach doctor: chequeos rápidos de perfil y repo. Solo lee.
+// qach doctor: chequeos rápidos de perfil y repo. Solo lee (del .env, solo los nombres de las claves).
 import fs from 'node:fs';
 import path from 'node:path';
 import { rutasPerfil, versionKit, detectarMcpJira, detectarMcpJiraClaude } from '../perfil.js';
@@ -8,7 +8,7 @@ import { existeComando } from '../util/proc.js';
 import { leerJson, existe } from '../util/fs.js';
 import { estadoConocimiento } from '../mapa.js';
 import { preguntasPendientes } from '../detectar.js';
-import { versionPorDefecto } from '../entorno.js';
+import { versionPorDefecto, compararEnvEjemplo } from '../entorno.js';
 import { loteActual, corridasDeLote, supervisorVivo, ACTIVOS } from '../lote.js';
 import { tokenizarComando } from '../util/texto.js';
 import { EXIT } from '../salida.js';
@@ -61,6 +61,16 @@ export default async function doctor(ctx) {
           const dir = path.dirname(path.join(repo.raiz, conf));
           return existe(dir) ? fs.readdirSync(dir).filter((f) => /^\.qach-r-/.test(f)) : [];
         });
+      const env = compararEnvEjemplo(repo.raiz);
+      if (env) {
+        const nombres = (l) => `${l.slice(0, 10).join(', ')}${l.length > 10 ? ` y ${l.length - 10} más` : ''}`;
+        if (env.sinEnv) avisos.push(`No hay .env y ${env.ejemplo} tiene ${env.esperadas} claves: copialo y completá los valores`);
+        else if (env.faltan.length || env.vacias.length) {
+          avisos.push(
+            `.env contra ${env.ejemplo}: ${[env.faltan.length ? `faltan ${nombres(env.faltan)}` : null, env.vacias.length ? `vacías ${nombres(env.vacias)}` : null].filter(Boolean).join(' · ')} (qach no edita el .env: completalo vos)`,
+          );
+        } else ok.push(`.env con las ${env.esperadas} claves de ${env.ejemplo}${env.extra.length ? ` (y ${env.extra.length} propias)` : ''}`);
+      }
       const lote = loteActual(repo);
       const activas = lote ? corridasDeLote(repo, lote.id).filter((r) => ACTIVOS.has(r.estado)) : [];
       if (activas.length && !supervisorVivo(lote)) errores.push(`Lote ${lote.id} con ${activas.length} corridas activas y sin supervisor → qach run --resume`);

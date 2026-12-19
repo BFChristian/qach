@@ -45,7 +45,7 @@ If there are no learnings to write up, `{{QACH}} upgrade`.
 | Rules of each subagent | `plantillas/copilot/qach-<name>.agent.md` |
 | Procedures (execution, diagnosis, Jira, test cases, bugs, analysis, regression, conventions, improvement) | `skills/qach-<topic>/SKILL.md` |
 | Conventions per stack | `skills/qach-conventions/referencias/<stack>.md` |
-| Base Jira templates | `skills/qach-jira/plantillas/`, `skills/qach-bugs/plantillas/` |
+| Base Jira and PR templates | `skills/qach-jira/plantillas/`, `skills/qach-bugs/plantillas/`, `plantillas/pr/` |
 | Per-run wrapper confs | `src/adaptadores/` |
 | Plan, batch and run launch | `src/comandos/run.js`, `src/lote.js`, `src/supervisor/` |
 | Repo detection and install questions | `src/detectar.js`, `src/comandos/install.js` |
@@ -53,6 +53,15 @@ If there are no learnings to write up, `{{QACH}} upgrade`.
 | Profile install, answer language and Atlassian MCP | `src/comandos/setup.js`, `src/perfil.js` |
 | Jira text and permissions | `src/jira/`, `src/comandos/jira.js` |
 | Improvement document | `src/comandos/improvements.js` |
+| Run report, failures per version and verdicts | `src/reporte.js`, `src/veredictos.js`, `src/comandos/verdict.js` |
+| Bug draft and its evidence | `src/comandos/bug.js`, `skills/qach-bugs/plantillas/bug.md` |
+| Screen XML against page objects | `src/pantalla.js`, `src/comandos/screen.js` |
+| Read-only data queries (`.http` collections in the profile) | `src/consultas.js`, `src/comandos/query.js` |
+| PR checks and draft | `src/comandos/pr.js`, `plantillas/pr/pr.md` |
+| Coverage per step and per test set | `src/comandos/coverage.js` |
+| Pending items (`todo`) and `status` | `src/comandos/todo.js`, `src/comandos/status.js` |
+| Repo checks, including `.env` against `.env.example` | `src/comandos/doctor.js`, `src/entorno.js` |
+| Changed-file validation, `protegidos` and `compartidos` | `src/comandos/validate.js`, `src/auditoria/reglas.js` |
 
 The agents' and skills' instructions are written in English; the user-facing language is chosen at install time.
 

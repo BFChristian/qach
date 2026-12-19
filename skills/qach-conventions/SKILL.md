@@ -32,6 +32,13 @@ Detail per stack (read only the one for the repo's stack, as `{{QACH}} status` s
 - No credentials, tokens or personal data in the code: they come from the config or the repo's test data.
 - Don't modify shared data files or `.env`.
 
+## Changes
+- Minimal change: touch only what the request needs. No drive-by refactors, renames or reformatting.
+- No obvious comments that repeat what the code says. A comment explains a non-evident why.
+- Don't delete what falls out of use (steps, page object methods, data) as part of the change: list it in the answer and the user decides.
+- Shared code (the config's `compartidos`, a submodule, a step or page object used by many features): before changing it, list who uses it and offer options (extend it or a new variant). `{{QACH}} validate --changed` warns when it's touched.
+- If the task turns out bigger than requested, stop and say so with its size before going on.
+
 ## Files
 - Don't create `.spec` or `.test` in Gherkin repos.
 - Don't touch the runner confs without an explicit request.

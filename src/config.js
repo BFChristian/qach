@@ -47,9 +47,12 @@ export const DEFAULTS = Object.freeze({
   },
   allure: { comando: null },
   validar: { comandos: [] },
+  pr: { base: null }, // rama base de los PR (ej. origin/develop); sin valor, la de origin/HEAD
+  consultas: { colecciones: [] }, // colecciones .http de ~/.config/qach/consultas/ que usa este repo (vacío: todas)
   wdio: { estiloImport: null },
   hooks: { usuarios: '.qach/hooks/usuarios.mjs' },
   protegidos: ['.env', '.env.*'], // archivos que qach nunca modifica (validar --changed los marca como error)
+  compartidos: [], // código que usan otros equipos o proyectos (ej. un submódulo "commons/"): validate --changed avisa si se toca
 });
 
 export function rutasQach(dir) {
@@ -71,6 +74,8 @@ export function rutasQach(dir) {
     regresion: path.join(dir, 'regresion'),
     plantillas: path.join(dir, 'plantillas'),
     ambientes: path.join(dir, 'ambientes'),
+    pendientes: path.join(dir, 'pendientes.json'),
+    pr: path.join(dir, 'pr'),
   };
 }
 

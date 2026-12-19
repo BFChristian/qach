@@ -10,6 +10,7 @@ import { EXIT } from '../salida.js';
 import { pendientes, rutaAprendizajes } from '../mejoras.js';
 import { reintentos } from '../resumen.js';
 import { versionPorDefecto, textoVersion, listarAmbientes, nombreDeValor } from '../entorno.js';
+import { abiertos } from './todo.js';
 
 const ICONO = { 'en-cola': '⏳', corriendo: '▶', ok: '✅', falla: '❌', cancelado: '⏹', error: '⚠️' };
 
@@ -47,6 +48,11 @@ export default async function status(ctx) {
     }
     if (lote.allure) lineas.push(`Allure combinado: ${lote.allure}`);
   } else lineas.push('Sin corridas todavía.');
+  const tareas = abiertos(repo);
+  if (tareas.length) {
+    const corto = (t) => (t.length > 60 ? `${t.slice(0, 57)}…` : t);
+    lineas.push(`Pendientes (${tareas.length}): ${tareas.slice(-3).map((p) => `#${p.n} ${corto(p.texto)}`).join(' · ')}${tareas.length > 3 ? ' · …' : ''} → qach todo list`);
+  }
   const nRepo = pendientes(repo.rutas.decisiones).length;
   const nKit = pendientes(rutaAprendizajes(ctx.env)).length;
   if (nRepo || nKit) lineas.push(`Aprendizajes pendientes: ${nRepo} del repo · ${nKit} generales → qach improvements`);

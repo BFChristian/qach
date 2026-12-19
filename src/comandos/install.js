@@ -29,6 +29,7 @@ function configInicial(det) {
     allure: det.allure,
     wdio: det.wdio,
     protegidos: [...DEFAULTS.protegidos],
+    compartidos: det.compartidos ?? [],
   };
 }
 
@@ -94,6 +95,7 @@ export default async function install(ctx) {
       .map(([n, t]) => `  ${n}: ${[t.tags ? `tags ${t.tags}` : null, ...Object.entries(t.variables ?? {}).map(([k, v]) => `${k}=${v}`)].filter(Boolean).join(' · ')} (en cada corrida)`),
     `Features: ${c.rutas.features.join(', ') || '-'} · Steps: ${c.rutas.steps.join(', ') || '-'}${c.rutas.tests.length ? ` · Tests: ${c.rutas.tests.join(', ')}` : ''}`,
     `Page objects: ${c.rutas.pageObjects.join(', ') || '-'} · Allure: ${textoAllure(c.allure)}`,
+    ...(c.compartidos?.length ? [`Código compartido (validate avisa si se toca): ${c.compartidos.join(', ')}`] : []),
     ...det.notas.map((x) => `· ${x}`),
     ...(cambios.length ? cambios.map((x) => `+ ${x}`) : ['Sin cambios: qach ya estaba instalado y al día.']),
   ];

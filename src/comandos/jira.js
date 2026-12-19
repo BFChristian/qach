@@ -12,7 +12,7 @@ import { renderizar } from '../jira/render.js';
 import { fusionar } from '../jira/fusionar.js';
 import { leerJson, escribirJson, escribirTexto, leerTexto, existe, rel } from '../util/fs.js';
 import { rama } from '../util/git.js';
-import { ejecutarSync } from '../util/proc.js';
+import { copiarPortapapeles } from '../util/proc.js';
 import { fechaCorta, horaCorta } from '../util/texto.js';
 import { EXIT, errorPreguntar, errorUso } from '../salida.js';
 
@@ -37,12 +37,6 @@ function permiso(repo, key, ctx) {
       `Evidencia: qach jira ${key} --comment → sí → addCommentToJiraIssue → qach jira ${key} --applied`,
     ],
   };
-}
-
-function copiarPortapapeles(texto) {
-  const opciones = process.platform === 'darwin' ? [['pbcopy', []]] : process.platform === 'win32' ? [['clip', []]] : [['wl-copy', []], ['xclip', ['-selection', 'clipboard']]];
-  for (const [cmd, args] of opciones) if (ejecutarSync(cmd, args, { input: texto }).codigo === 0) return true;
-  return false;
 }
 
 function titulosPendientes(repo, datos) {

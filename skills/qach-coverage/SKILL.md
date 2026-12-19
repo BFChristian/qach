@@ -27,6 +27,12 @@ description: Search for existing coverage step by step and the redundant, extend
 - New steps: "<step text>" → <suggested steps file>
 - Page objects: reuse <path> · new <name> (only if essential)
 - Tags: <tags>
-- Data: <where it comes from; never sensitive values>
+- Test data (never sensitive values):
+  - Needs: how many users or entities per scenario and in what state (e.g. 2 users: one with balance, one without)
+  - Source: fixed (repo test data, pool) or generated per run
+  - Preconditions: set by API or by the team's tool (which one), checked with `{{QACH}} query` if there is a query for it
+  - Restore: how the data goes back to its state after the run (replenishment), or if it's consumed
+  - Reuse: can scenarios or parallel runs share it without colliding?
 - Out of scope: <what is not touched>
 ```
+If the data section has unknowns, they go as `PREGUNTA:` at the design gate: the user says which data exists or how to get it.

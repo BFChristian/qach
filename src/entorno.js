@@ -106,3 +106,35 @@ export function leerAmbiente(repo, nombre) {
   }
   return { nombre, ruta, texto, variables: parsearEnv(texto) };
 }
+
+// --- .env contra su ejemplo ---
+
+// Nombres de las claves activas de un .env (las comentadas no cuentan) y cuáles están vacías. Nunca devuelve valores.
+export function clavesEnv(texto) {
+  const claves = new Map();
+  for (const l of String(texto ?? '').split(/\r?\n/)) {
+    const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(l);
+    if (m) claves.set(m[1], { vacia: sinComillas(m[2]) === '' });
+  }
+  return claves;
+}
+
+export const EJEMPLOS_ENV = ['.env.example', '.env.sample', '.env.template', '.env.dist'];
+
+// Compara los nombres de las claves del .env con los del ejemplo del repo. null si no hay ejemplo.
+export function compararEnvEjemplo(raiz) {
+  const ejemplo = EJEMPLOS_ENV.find((f) => existe(path.join(raiz, f)));
+  if (!ejemplo) return null;
+  const esperadas = clavesEnv(leerTexto(path.join(raiz, ejemplo), ''));
+  const texto = leerTexto(path.join(raiz, '.env'), null);
+  if (texto == null) return { ejemplo, sinEnv: true, esperadas: esperadas.size, faltan: [...esperadas.keys()], vacias: [], extra: [] };
+  const actuales = clavesEnv(texto);
+  return {
+    ejemplo,
+    sinEnv: false,
+    esperadas: esperadas.size,
+    faltan: [...esperadas.keys()].filter((k) => !actuales.has(k)),
+    vacias: [...esperadas.keys()].filter((k) => actuales.get(k)?.vacia),
+    extra: [...actuales.keys()].filter((k) => !esperadas.has(k)),
+  };
+}
