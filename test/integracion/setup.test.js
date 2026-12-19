@@ -47,9 +47,9 @@ test('setup: agentes y skills en el perfil, modelos, MCP de Jira, variante Claud
   assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /tools: \['read', 'execute', 'atlassian\/getAccessibleAtlassianResources', 'atlassian\/getJiraIssue', 'atlassian\/atlassianUserInfo', 'atlassian\/editJiraIssue'/);
   // El sitio (cloudId) se resuelve una vez y queda en la config; la autoría sale de creator, pedido de forma explícita
   assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /config set jira\.sitio/);
-  assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /`creator` en `fields` \(nunca `reporter`\)/);
+  assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /`creator` in `fields` \(never `reporter`\)/);
   assert.doesNotMatch(leer(home, '.copilot/agents/qach-jira.agent.md'), /searchJiraIssuesUsingJql/);
-  assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /--creator <accountId del creador>/);
+  assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /--creator <creator's accountId>/);
   assert.match(leer(home, '.copilot/agents/qach.agent.md'), /`qach run … --dry-run`/);
   assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /'atlassian\/createIssueLink'/);
   const analizar = leer(home, '.copilot/agents/qach-analyst.agent.md');
@@ -95,14 +95,14 @@ test('setup: agentes y skills en el perfil, modelos, MCP de Jira, variante Claud
   const jiraClaude = leer(home, '.claude/agents/qach-jira.md');
   assert.doesNotMatch(jiraClaude, /\ntools:/);
   assert.match(jiraClaude, /\ndisallowedTools: Edit, Write, NotebookEdit\n/);
-  assert.match(jiraClaude, /tools de Jira de un conector/);
+  assert.match(jiraClaude, /Jira tools from a connector/);
   assert.match(jiraClaude, /`claude mcp add`/);
   const analizarClaude = leer(home, '.claude/agents/qach-analyst.md');
   assert.doesNotMatch(analizarClaude, /\ntools:|\{\{/);
   assert.match(analizarClaude, /\ndisallowedTools: Edit, Write, NotebookEdit\n/);
-  assert.match(analizarClaude, /usalas solo para leer/);
+  assert.match(analizarClaude, /use them only to read/);
   for (const a of fs.readdirSync(path.join(home, '.claude/agents'))) assert.doesNotMatch(leer(home, '.claude/agents', a), /VS Code|mcp\.json/, a);
-  assert.match(leer(home, '.claude/skills/qach/SKILL.md'), /^---\nname: qach\ndescription: .*Invocar con \/qach\.\n---/);
+  assert.match(leer(home, '.claude/skills/qach/SKILL.md'), /^---\nname: qach\ndescription: .*Invoke with \/qach\.\n---/);
   assert.doesNotMatch(leer(home, '.claude/skills/qach/SKILL.md'), /mcp\.json/);
   assert.equal(fs.readdirSync(path.join(home, '.claude/skills')).length, 13);
   assert.ok(!fs.existsSync(path.join(home, '.copilot/skills/qach-conventions')));
@@ -141,7 +141,7 @@ test('setup --claude con el MCP de Atlassian en la config de Claude Code: lista 
   const jira = leer(home, '.claude/agents/qach-jira.md');
   assert.match(jira, /\ntools: Read, Bash, mcp__atlassian_jira__getAccessibleAtlassianResources, mcp__atlassian_jira__getJiraIssue, mcp__atlassian_jira__atlassianUserInfo, mcp__atlassian_jira__editJiraIssue, /);
   assert.doesNotMatch(jira, /disallowedTools/);
-  assert.match(jira, /Jira por MCP \(`atlassian jira`\)/);
+  assert.match(jira, /Jira through MCP \(`atlassian jira`\)/);
   const analizar = leer(home, '.claude/agents/qach-analyst.md');
   assert.match(analizar, /\ntools: Read, Bash, mcp__atlassian_jira__getAccessibleAtlassianResources, mcp__atlassian_jira__getJiraIssue, mcp__atlassian_jira__searchJiraIssuesUsingJql, mcp__atlassian_jira__getJiraIssueRemoteIssueLinks, mcp__atlassian_jira__searchConfluenceUsingCql, mcp__atlassian_jira__getConfluencePage\n/);
   assert.doesNotMatch(analizar, /editJiraIssue|createJiraIssue/);
@@ -182,9 +182,9 @@ test('setup sin MCP de Jira: qach-jira trabaja con markdown y portapapeles', asy
   assert.match(texto(r), /sin MCP detectado/);
   const t = leer(home, '.copilot/agents/qach-jira.agent.md');
   assert.match(t, /tools: \['read', 'execute'\]/);
-  assert.match(t, /Sin MCP de Jira/);
-  assert.match(leer(home, '.copilot/agents/qach-analyst.agent.md'), /Sin MCP de Atlassian: pedí con `PREGUNTA:`/);
-  assert.doesNotMatch(t, /no está en el PATH/);
+  assert.match(t, /No Jira MCP/);
+  assert.match(leer(home, '.copilot/agents/qach-analyst.agent.md'), /No Atlassian MCP: ask with `PREGUNTA:`/);
+  assert.doesNotMatch(t, /is not on the PATH/);
 });
 
 test('setup sin qach en el PATH: una sola nota por agente con el comando real', async () => {
@@ -193,7 +193,7 @@ test('setup sin qach en el PATH: una sola nota por agente con el comando real', 
   await qach(repoTemporal('generico'), ['setup'], { env });
   const t = leer(home, '.copilot/agents/qach-implementer.agent.md');
   assert.equal((t.match(/\/kit\/bin\/qach\.js/g) ?? []).length, 1);
-  assert.match(t, /\n---\n> En esta máquina `qach` no está en el PATH: en la terminal usá `node "\/kit\/bin\/qach\.js"`/);
+  assert.match(t, /\n---\n> On this machine `qach` is not on the PATH: in the terminal use `node "\/kit\/bin\/qach\.js"`/);
   assert.match(t, /`qach validate --changed`/);
   assert.doesNotMatch(leer(home, '.copilot/skills/qach-execution/SKILL.md'), /\/kit\//);
 });
@@ -216,10 +216,31 @@ test('setup con el kit en CRLF (git con core.autocrlf en Windows): instala con L
   for (const a of fs.readdirSync(path.join(home, '.copilot/agents'))) {
     const t = leer(home, '.copilot/agents', a);
     assert.doesNotMatch(t, /\r/, a);
-    assert.match(t, /\n---\n> En esta máquina `qach` no está en el PATH/, a);
+    assert.match(t, /\n---\n> On this machine `qach` is not on the PATH/, a);
     assert.equal(frente(t).name, a.replace('.agent.md', ''));
   }
   const skill = leer(home, '.copilot/skills/qach-bugs/SKILL.md');
   assert.doesNotMatch(skill, /\r/);
   assert.equal(frente(skill).name, 'qach-bugs');
+});
+
+test('setup --lang: instrucciones en inglés, idioma de respuesta elegido y guardado', async () => {
+  const home = homeTemporal();
+  const env = { QACH_HOME: home, QACH_CMD: 'qach' };
+  const dir = repoTemporal('mobile');
+  const r = await qach(dir, ['setup'], { env });
+  assert.equal(r.codigo, EXIT.OK, texto(r));
+  assert.match(texto(r), /Los agentes te hablan en español \(para cambiarlo: qach setup --lang en\)/);
+  const principal = leer(home, '.copilot/agents/qach.agent.md');
+  assert.match(principal, /Talk to the user in Spanish \(Rioplatense, with voseo\)/);
+  assert.doesNotMatch(principal, /\{\{idioma\}\}/);
+  for (const a of fs.readdirSync(path.join(home, '.copilot/agents'))) assert.doesNotMatch(leer(home, '.copilot/agents', a), /\{\{/, a);
+
+  assert.equal((await qach(dir, ['setup', '--lang', 'en'], { env })).codigo, EXIT.OK);
+  assert.match(leer(home, '.copilot/agents/qach-runner.agent.md'), /Answer in English\./);
+  // Sin --lang se conserva el último elegido.
+  assert.match(texto(await qach(dir, ['setup'], { env })), /te hablan en inglés/);
+  assert.match(leer(home, '.copilot/agents/qach.agent.md'), /Talk to the user in English/);
+
+  assert.equal((await qach(dir, ['setup', '--lang', 'fr'], { env })).codigo, EXIT.USO);
 });

@@ -10,7 +10,7 @@ VS Code (Copilot)                         Perfil del usuario              Repo d
         ▲  skills (~/.copilot/skills)                               └─────────────────────┘
         └─ agentes (~/.copilot/agents) generados por `qach setup`
 ```
-- **Agentes** (`templates/copilot/*.agent.md`): cuerpos cortos con roles, reglas y a quién delegar. `qach setup` los renderiza con los modelos de `models.json` (o los tuyos), las tools del MCP de Jira si existe y el comando del CLI.
+- **Agentes** (`plantillas/copilot/*.agent.md`): cuerpos cortos con roles, reglas y a quién delegar. Están en inglés. `qach setup` los renderiza con el idioma en que le hablan al usuario (`--lang`), los modelos de `modelos.json` (o los tuyos), las tools del MCP de Jira si existe y el comando del CLI.
 - **Skills** (`skills/qach-*`): el detalle que se carga solo cuando hace falta, más referencias por stack y plantillas. El campo `skills:` de cada agente limita qué skills ve.
 - **CLI** (`src/`): todo lo determinístico. Cada comando devuelve `{codigo, lineas}`; la salida se recorta a 30 líneas.
 
@@ -29,11 +29,11 @@ VS Code (Copilot)                         Perfil del usuario              Repo d
 | `jira/` | Apilado por issue, render del texto y fusión con la descripción existente |
 | `auditoria/reglas.js` | Reglas compartidas por `validate --changed` y `audit` |
 | `perfil.js` · `comandos/setup.js` | Instalación en el perfil, modelos y detección del MCP de Atlassian |
-| `templates.js` | Plantillas del equipo (`.qach/plantillas/`) con fallback a las del kit |
-| `comandos/casos.js` | Semántica de nombres (patrón → regex), registro historia → test set → casos y gate "sin casos no se automatiza" |
-| `comandos/analisis.js` | Análisis de historias guardado para reutilizar |
-| `comandos/regresion.js` | Selección de test sets (núcleo + historias, prioridad, capacidad), borrador del test plan y checklist |
-| `improvements.js` · `comandos/mejoras.js` | Aprendizajes del repo y generales, propuesta para el kit y marcado de aplicados |
+| `plantillas.js` | Plantillas del equipo (`.qach/plantillas/`) con fallback a las del kit |
+| `comandos/cases.js` | Semántica de nombres (patrón → regex), registro historia → test set → casos y gate "sin casos no se automatiza" |
+| `comandos/analysis.js` | Análisis de historias guardado para reutilizar |
+| `comandos/regression.js` | Selección de test sets (núcleo + historias, prioridad, capacidad), borrador del test plan y checklist |
+| `mejoras.js` · `comandos/improvements.js` | Aprendizajes del repo y generales, propuesta para el kit y marcado de aplicados |
 
 ## Flujo de una corrida
 1. `run --dry-run`:
@@ -63,7 +63,7 @@ VS Code (Copilot)                         Perfil del usuario              Repo d
 **En Windows:**
 - El comando de la corrida se lanza sin `shell: true`: los `.exe` van directo y los `.cmd`/`.bat` (`npx`, `npm`) por `cmd.exe`, citando cada argumento (`util/proc.js`, `paraSpawn`).
 - La corrida no va desacoplada (un hijo desacoplado lanzado por `cmd.exe` pierde la salida), y cancelar usa `taskkill /T /F` sobre su árbol: no hay SIGTERM, así que el runner no alcanza a limpiar.
-- La ceremonia previa y `validate.comandos` corren en `cmd.exe`, como los scripts de npm.
+- La ceremonia previa y `validar.comandos` corren en `cmd.exe`, como los scripts de npm.
 
 ## Confs envoltorio
 `config/.qach-r-1a2b.wdio.bs.conf.ts` importa la conf original y solo sobreescribe rutas propias de qach:
@@ -93,7 +93,7 @@ Las reglas son determinísticas y comparten implementación:
 - rutas de la config que no existen;
 - `.spec` nuevos en repos Gherkin y archivos protegidos modificados.
 
-`audit --since ultima` usa el último commit auditado guardado en `estado.json`. El informe queda en `.qach/auditorias/<fecha>.md` y qach-reviewer agrega su sección de criterio con `audit --criteria`.
+`audit --since last` usa el último commit auditado guardado en `estado.json`. El informe queda en `.qach/auditorias/<fecha>.md` y qach-reviewer agrega su sección de criterio con `audit --criteria`.
 
 ## Jira y Confluence: quién hace qué
 El CLI no habla con Jira: no guarda credenciales ni hace llamadas de red. Los agentes leen y escriben con el MCP de Atlassian y le pasan al CLI los datos por stdin (historias, descripciones). El CLI devuelve borradores, validaciones y checklists determinísticos.

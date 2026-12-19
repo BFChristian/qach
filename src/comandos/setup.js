@@ -1,4 +1,5 @@
-// qach setup [--claude] [--remove]: instala o actualiza agentes y skills en el perfil del usuario.
+// qach setup [--claude] [--lang es|en] [--remove]: instala o actualiza agentes y skills en el perfil del usuario.
+// Las instrucciones están en inglés; --lang elige el idioma en que los agentes le hablan al usuario (queda guardado).
 // Nunca toca repos, ni el mcp.json de VS Code (solo lo lee para detectar el MCP de Jira).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,6 +9,10 @@ import { EXIT } from '../salida.js';
 
 const RESTOS_HUMO = (p) => [path.join(p.copilotAgentes, 'qach-humo.agent.md'), path.join(p.copilotAgentes, 'qach-humo-sub.agent.md'), path.join(p.copilotSkills, 'qach-humo')];
 const ALIAS_CLAUDE = { read: ['Read'], search: ['Grep', 'Glob'], edit: ['Edit', 'Write'], execute: ['Bash'], agent: [], todo: ['TodoWrite'], web: ['WebFetch'] };
+
+// Idioma en que los agentes le hablan al usuario. Las instrucciones son siempre las mismas, en inglés.
+export const IDIOMAS = { es: 'Spanish (Rioplatense, with voseo)', en: 'English' };
+const NOMBRE_IDIOMA = { es: 'español', en: 'inglés' };
 
 const listaYaml = (arr) => `[${arr.map((x) => `'${String(x).replace(/'/g, "''")}'`).join(', ')}]`;
 
@@ -27,9 +32,10 @@ function reemplazos(texto, v) {
     .replace(/\{\{tools:analizar\}\}/g, listaYaml(['read', 'execute', ...v.toolsAnalizar]))
     .replace(/\{\{jira:mcp\}\}/g, v.textoMcp)
     .replace(/\{\{analizar:mcp\}\}/g, v.textoMcpAnalizar)
+    .replaceAll('{{idioma}}', IDIOMAS[v.idioma])
     .replaceAll('{{QACH}}', 'qach');
   if (v.qach === 'qach') return t;
-  return t.replace(/^(---\n[\s\S]*?\n---\n)/, `$1> En esta máquina \`qach\` no está en el PATH: en la terminal usá \`${v.qach}\` cada vez que diga \`qach\`.\n\n`);
+  return t.replace(/^(---\n[\s\S]*?\n---\n)/, `$1> On this machine \`qach\` is not on the PATH: in the terminal use \`${v.qach}\` every time it says \`qach\`.\n\n`);
 }
 
 // Plantilla Copilot → agente de Claude Code (o skill, para el agente principal).
@@ -40,7 +46,7 @@ function aClaude(plantilla, v, { comoSkill }) {
     const [clave] = l.split(':');
     if (['name', 'description', 'skills'].includes(clave)) {
       if (comoSkill && clave === 'skills') continue;
-      salida.push(comoSkill && clave === 'description' ? `${l} Invocar con /qach.` : l);
+      salida.push(comoSkill && clave === 'description' ? `${l} Invoke with /qach.` : l);
     } else if (clave === 'model' && !comoSkill) {
       const nivel = /\{\{modelo:(\w+)\}\}/.exec(l)?.[1];
       if (nivel && v.modelos.claude[nivel]) salida.push(`model: ${v.modelos.claude[nivel]}`);
@@ -65,7 +71,7 @@ function aClaude(plantilla, v, { comoSkill }) {
 // mcp__<servidor>__<tool>. Sin MCP en la config, en Claude Code puede haber igual un conector de claude.ai.
 // Cada tool del MCP de Atlassian pide el sitio (cloudId): se resuelve una vez y queda en la config del repo.
 const SITIO =
-  'Cada tool pide `cloudId`: usá `qach config get jira.sitio`. Si está vacío, `getAccessibleAtlassianResources` y `qach config set jira.sitio <url del sitio o cloudId>`; si hay más de un sitio, preguntá cuál con `PREGUNTA:`.';
+  'Every tool asks for `cloudId`: use `qach config get jira.sitio`. If it is empty, `getAccessibleAtlassianResources` and `qach config set jira.sitio <site url or cloudId>`; if there is more than one site, ask which one with `PREGUNTA:`.';
 
 function valoresMcp(mcp, variante) {
   const claude = variante === 'claude';
@@ -75,22 +81,22 @@ function valoresMcp(mcp, variante) {
       mcp,
       toolsJira: TOOLS_JIRA.map(tool),
       toolsAnalizar: TOOLS_ANALIZAR.map(tool),
-      textoMcpAnalizar: `Jira y Confluence por MCP (\`${mcp.servidor}\`), solo lectura: \`getJiraIssue\`, \`searchJiraIssuesUsingJql\`, \`searchConfluenceUsingCql\`, \`getConfluencePage\`. ${SITIO}`,
-      textoMcp: `Jira por MCP (\`${mcp.servidor}\`): leer con \`getJiraIssue\` solo lo que vas a escribir; escribir con \`createJiraIssue\`, \`addCommentToJiraIssue\` o \`editJiraIssue\` (este, solo en issues del usuario), siempre con el texto aprobado. ${SITIO}`,
+      textoMcpAnalizar: `Jira and Confluence through MCP (\`${mcp.servidor}\`), read-only: \`getJiraIssue\`, \`searchJiraIssuesUsingJql\`, \`searchConfluenceUsingCql\`, \`getConfluencePage\`. ${SITIO}`,
+      textoMcp: `Jira through MCP (\`${mcp.servidor}\`): read with \`getJiraIssue\` only what you are going to write; write with \`createJiraIssue\`, \`addCommentToJiraIssue\` or \`editJiraIssue\` (the latter only on the user's issues), always with the approved text. ${SITIO}`,
     };
   }
-  const pegar = 'pedí con `PREGUNTA:` que el usuario pegue la historia (descripción y criterios) y los textos o links de la documentación.';
-  const markdown = 'entregá el texto como bloque markdown y usá `--copy` para dejarlo en el portapapeles.';
+  const pegar = 'ask with `PREGUNTA:` for the user to paste the story (description and criteria) and the documentation texts or links.';
+  const markdown = 'deliver the text as a markdown block and use `--copy` to put it in the clipboard.';
   return {
     mcp: null,
     toolsJira: [],
     toolsAnalizar: [],
     textoMcpAnalizar: claude
-      ? `Sin MCP de Atlassian en la config de Claude Code. Si en la sesión tenés tools de Jira y Confluence de un conector (\`getJiraIssue\`, \`searchJiraIssuesUsingJql\`, \`searchConfluenceUsingCql\`, \`getConfluencePage\`), usalas solo para leer. ${SITIO} Si no, ${pegar}`
-      : `Sin MCP de Atlassian: ${pegar}`,
+      ? `No Atlassian MCP in the Claude Code config. If the session has Jira and Confluence tools from a connector (\`getJiraIssue\`, \`searchJiraIssuesUsingJql\`, \`searchConfluenceUsingCql\`, \`getConfluencePage\`), use them only to read. ${SITIO} Otherwise, ${pegar}`
+      : `No Atlassian MCP: ${pegar}`,
     textoMcp: claude
-      ? `Sin MCP de Jira en la config de Claude Code. Si en la sesión tenés tools de Jira de un conector (\`getJiraIssue\`, \`editJiraIssue\`, \`createJiraIssue\`…), usalas con estas mismas reglas. ${SITIO} Si no, ${markdown} Si el usuario quiere el MCP, que lo agregue en Claude Code (\`claude mcp add\`, o el MCP remoto de Atlassian por stdio con \`mcp-remote\`) y vuelva a correr \`qach setup --claude\`.`
-      : `Sin MCP de Jira: ${markdown} Si el usuario quiere el MCP, que lo configure en VS Code y vuelva a correr \`qach setup\`.`,
+      ? `No Jira MCP in the Claude Code config. If the session has Jira tools from a connector (\`getJiraIssue\`, \`editJiraIssue\`, \`createJiraIssue\`…), use them with these same rules. ${SITIO} Otherwise, ${markdown} If the user wants the MCP, they add it in Claude Code (\`claude mcp add\`, or Atlassian's remote MCP over stdio with \`mcp-remote\`) and run \`qach setup --claude\` again.`
+      : `No Jira MCP: ${markdown} If the user wants the MCP, they configure it in VS Code and run \`qach setup\` again.`,
   };
 }
 
@@ -137,7 +143,10 @@ export default async function setup(ctx) {
   const kit = ctx.kitDir;
   const claude = Boolean(ctx.flags.claude);
   const mcp = detectarMcpJira(ctx.env, ctx.cwd);
-  const base = { modelos: cargarModelos(kit, ctx.env), qach: comandoQach(kit, ctx.env) };
+  const pedido = typeof ctx.flags.lang === 'string' ? ctx.flags.lang.toLowerCase() : null;
+  if (pedido && !IDIOMAS[pedido]) return { codigo: EXIT.USO, lineas: [`Idioma desconocido: ${pedido}. Opciones: ${Object.keys(IDIOMAS).join(', ')}.`] };
+  const idioma = pedido ?? (IDIOMAS[previo?.idioma] ? previo.idioma : 'es');
+  const base = { modelos: cargarModelos(kit, ctx.env), qach: comandoQach(kit, ctx.env), idioma };
   const v = { ...base, ...valoresMcp(mcp, 'copilot') };
   const mcpClaude = claude ? detectarMcpJiraClaude(ctx.env, ctx.cwd) : null;
   const vClaude = { ...base, ...valoresMcp(mcpClaude, 'claude') };
@@ -173,12 +182,13 @@ export default async function setup(ctx) {
   }
   const quitados = quitarInstalado(previo, new Set([...archivos, ...carpetas]));
   asegurarDir(p.config);
-  escribirJson(p.manifiesto, { version: versionKit(kit), fecha: ctx.ahora().toISOString(), claude, qach: v.qach, mcpJira: mcp?.servidor ?? null, mcpJiraClaude: mcpClaude?.servidor ?? null, archivos, carpetas });
+  escribirJson(p.manifiesto, { version: versionKit(kit), fecha: ctx.ahora().toISOString(), claude, idioma, qach: v.qach, mcpJira: mcp?.servidor ?? null, mcpJiraClaude: mcpClaude?.servidor ?? null, archivos, carpetas });
 
   const m = v.modelos;
   const lineas = [
     `${previo ? 'Actualizado' : 'Instalado'}: ${plantillas.length} agentes en ${casa(p.copilotAgentes)} · ${skills.length} skills en ${casa(dirSkills)}${claude ? ` · variante Claude Code en ${casa(p.claudeAgentes)} y /qach` : ''}`,
     ...['barato', 'medio', 'codigo'].map((n) => `  ${n.padEnd(7)} ${(m.niveles[n] ?? []).map((x) => x.replace(/ \(copilot\)$/, '')).join(' → ')}${m.origen[n] === 'usuario' ? ' (tuyo)' : ''}`),
+    `Los agentes te hablan en ${NOMBRE_IDIOMA[idioma]} (para cambiarlo: qach setup --lang ${idioma === 'es' ? 'en' : 'es'}).`,
     mcp ? `Jira: MCP "${mcp.servidor}" detectado → qach-jira puede leer y, con tu sí, escribir.` : 'Jira: sin MCP detectado → qach-jira entrega markdown y lo copia al portapapeles.',
     ...(claude
       ? [

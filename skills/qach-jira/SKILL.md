@@ -1,39 +1,39 @@
 ---
 name: qach-jira
-description: Texto de evidencia de ejecución apilado por issue (en la descripción si el issue es del usuario, como comentario si es ajeno), fusión con lo existente, títulos en español, y altas en Jira (historia de automatización, test set, test cases) con las plantillas del equipo. Protocolo con y sin MCP.
+description: Run evidence text stacked per issue (in the description if the issue is the user's, as a comment if it's someone else's), merging with what exists, feature titles in the team's language, and creating issues in Jira (automation story, test set, test cases) with the team's templates. Protocol with and without MCP.
 ---
 # Jira
 
-## Texto de evidencia apilado
-- Se arma solo: cada corrida de un lote asociado a un issue actualiza `.qach/jira/<KEY>.md`. Para asociar el lote actual: `{{QACH}} jira <KEY>`. Sin KEY, sugiere la de la rama y pregunta.
-- Formato:
-  - tabla de features arriba y la línea "Adjuntar `<KEY>_allure.html`";
-  - una sección por feature: título, resultado, tabla de casos (variantes de Outline compactadas, como "30 / 60 / 90 días"), fallas por causa, evidencia y usuarios usados;
-  - en las re-corridas queda el último resultado con la nota "❌ dd/mm hh:mm → ✅ dd/mm hh:mm".
-- Títulos en español: `{{QACH}} titles pending <KEY>` devuelve un JSON para completar, y se guarda con `{{QACH}} titles set` (por stdin). Cada feature se traduce una sola vez; usá el glosario de la config.
+## Stacked evidence text
+- It builds itself: each run of a batch associated with an issue updates `.qach/jira/<KEY>.md`. To associate the current batch: `{{QACH}} jira <KEY>`. Without a KEY, it suggests the branch's and asks.
+- Format:
+  - features table at the top and the line "Adjuntar `<KEY>_allure.html`";
+  - one section per feature: title, result, cases table (Outline variants compacted, like "30 / 60 / 90 días"), failures by cause, evidence and users used;
+  - on re-runs the last result stays, with the note "❌ dd/mm hh:mm → ✅ dd/mm hh:mm".
+- Feature titles in the team's language: `{{QACH}} titles pending <KEY>` returns a JSON to fill in, saved with `{{QACH}} titles set` (via stdin). Each feature is translated only once; use the config's glossary.
 
-## Llevar la evidencia al issue
-Solo se edita lo que creó el usuario. Lo ajeno, como una historia que escribió producto o negocio, recibe la evidencia como comentario.
+## Taking the evidence to the issue
+Only what the user created gets edited. Someone else's issue, like a story written by product or business, gets the evidence as a comment.
 
-Con MCP:
-1. `getJiraIssue` con `fields: ["summary", "description", "creator"]`: descripción actual y creador (`creator.accountId`). Pedí `creator` explícito, porque los campos por defecto pueden no traerlo. No uses `reporter`: se puede cambiar y no dice quién creó el issue.
-2. `{{QACH}} jira <KEY> --creator <accountId>`. Si pregunta por tu cuenta: `atlassianUserInfo` → `{{QACH}} config set jira.cuenta <accountId>`, y repetí.
-3. **Editable** (salida 0): pasale la descripción por stdin a `{{QACH}} jira <KEY> --merge -`, que reemplaza solo los features que se volvieron a correr y conserva todo lo demás. Devolvele el resultado a qach para el sí. Con el sí: `editJiraIssue` con el texto fusionado y `{{QACH}} jira <KEY> --applied`.
-4. **Ajeno** (salida 1): no se edita. `{{QACH}} jira <KEY> --comment` arma un comentario con lo corrido desde la última vez. Devolvelo a qach para el sí. Con el sí: `addCommentToJiraIssue` y `{{QACH}} jira <KEY> --applied`.
-5. El Allure (`<KEY>_allure.html`) lo adjunta el usuario a mano.
+With MCP:
+1. `getJiraIssue` with `fields: ["summary", "description", "creator"]`: current description and creator (`creator.accountId`). Ask for `creator` explicitly, because the default fields may not bring it. Don't use `reporter`: it can be changed and it doesn't say who created the issue.
+2. `{{QACH}} jira <KEY> --creator <accountId>`. If it asks for your account: `atlassianUserInfo` → `{{QACH}} config set jira.cuenta <accountId>`, and repeat.
+3. **Editable** (exit 0): pass the description via stdin to `{{QACH}} jira <KEY> --merge -`, which replaces only the features that were run again and keeps everything else. Return the result to qach for the yes. With the yes: `editJiraIssue` with the merged text and `{{QACH}} jira <KEY> --applied`.
+4. **Ajeno** (someone else's, exit 1): it isn't edited. `{{QACH}} jira <KEY> --comment` builds a comment with what was run since last time. Return it to qach for the yes. With the yes: `addCommentToJiraIssue` and `{{QACH}} jira <KEY> --applied`.
+5. The Allure (`<KEY>_allure.html`) is attached by the user by hand.
 
-Sin MCP: `{{QACH}} jira <KEY> --copy` (para la descripción) o `--comment --copy` (si el issue no lo creó el usuario) lo deja en el portapapeles y el usuario lo pega.
+Without MCP: `{{QACH}} jira <KEY> --copy` (for the description) or `--comment --copy` (if the issue wasn't created by the user) puts it in the clipboard and the user pastes it.
 
-## Editar otros issues
-Test cases, test sets, bugs o historias existentes: el mismo `--creator` (con `creator`, pedido en `fields`) antes de `editJiraIssue`. Si es ajeno, solo un comentario con el sí del usuario, o la sugerencia para que se la pase a quien lo creó. Los links (`createIssueLink`) no cambian el contenido del issue y van con el sí sobre el borrador.
+## Editing other issues
+Test cases, test sets, bugs or existing stories: the same `--creator` (with `creator` requested in `fields`) before `editJiraIssue`. If it's someone else's, only a comment with the user's yes, or the suggestion for them to pass to whoever created it. Links (`createIssueLink`) don't change the issue's content and go with the yes on the draft.
 
-## Altas en Jira (siempre con el borrador aprobado)
-- Plantillas: `{{QACH}} template show historia | test-set | test-case | test-plan`. Usa la del equipo si existe y, si no, la base.
-- **Historia de automatización**: plantilla `historia`, linkeada a la historia funcional. El tipo de issue sale de `jira.tipos.historia`.
-- **Test set y test cases**: nombres validados con `{{QACH}} cases validate`. Tipos de `jira.tipos.testSet` y `jira.tipos.test`. Después del alta: `{{QACH}} cases register`.
-- **Test plan de regresión**: ver la skill qach-regression.
-- Antes de crear con un tipo nuevo, `getJiraIssueTypeMetaWithFields` para saber los campos obligatorios.
-- Lo que el MCP no puede hacer, como los pasos de Xray o sumar tests a un test set o test plan, va al checklist final con las keys.
+## Creating in Jira (always with the approved draft)
+- Templates: `{{QACH}} template show historia | test-set | test-case | test-plan`. It uses the team's if there is one and, otherwise, the base one.
+- **Automation story**: template `historia`, linked to the functional story. The issue type comes from `jira.tipos.historia`.
+- **Test set and test cases**: names validated with `{{QACH}} cases validate`. Types from `jira.tipos.testSet` and `jira.tipos.test`. After creating them: `{{QACH}} cases register`.
+- **Regression test plan**: see the qach-regression skill.
+- Before creating with a new type, `getJiraIssueTypeMetaWithFields` to learn the required fields.
+- What the MCP can't do, like Xray steps or adding tests to a test set or test plan, goes to the final checklist with the keys.
 
-## Consultas
-Buscar o consultar Jira (historias, test sets, test cases) es de qach-analyst. Acá se lee solo lo que se va a escribir.
+## Queries
+Searching or querying Jira (stories, test sets, test cases) is qach-analyst's job. Here you only read what you're going to write.

@@ -1,30 +1,30 @@
 ---
 name: qach-execution
-description: Protocolo para ejecutar tests en lenguaje natural con qach (resolver el feature, target, versión de app, dry-run, sí del usuario, lote y estado) con reglas anti-loop y de tokens. Usar ante "ejecutá…", "corré…" o "¿cómo va?".
+description: Protocol for running tests from natural language with qach (resolve the feature, target, app version, dry-run, the user's yes, batch and status) with anti-loop and token rules. Use on "run…", "execute…" or "how is it going?", in any language.
 ---
-# Ejecución
+# Running
 
-## Del pedido a la corrida
-1. **Qué**: `{{QACH}} find "<lo que dijo el usuario>"`. Si resuelve, seguí. Si devuelve hasta 3 candidatos, mostralos numerados y preguntá cuál. Si no encuentra nada, pedí otra pista; no listes el repo.
-2. **Dónde**: preguntá "¿Local o BrowserStack?", salvo que el usuario ya lo haya dicho en este pedido.
-3. **Versión de app** (si el repo la usa): proponé la default que muestra `status` ("¿Uso la 1.2.3?"). La versión viaja con la corrida y el `.env` no se toca.
-4. **Dry-run**: `{{QACH}} run "<feature>" --target <t> --app <versión|default> --dry-run`, sumando `--tags` o `:línea` si corresponde. Mostrale al usuario el comando exacto y la versión tal como salen, y preguntá "¿Lo lanzo?".
-5. **Solo con "sí"**: `{{QACH}} run --plan <id>`. Un sí vale para un plan. Si el plan venció o cambió el repo, repetí el dry-run y volvé a preguntar.
-6. Contale que corre en segundo plano y que le va a llegar una notificación. **Terminá el turno**: nada de esperar ni de consultar.
+## From the request to the run
+1. **What**: `{{QACH}} find "<what the user said>"`. If it resolves, go on. If it returns up to 3 candidates, show them numbered and ask which one. If it finds nothing, ask for another hint; don't list the repo.
+2. **Where**: ask "Local or BrowserStack?", unless the user already said it in this request.
+3. **App version** (if the repo uses one): propose the default that `status` shows ("Shall I use 1.2.3?"). The version travels with the run and `.env` is not touched.
+4. **Dry-run**: `{{QACH}} run "<feature>" --target <t> --app <version|default> --dry-run`, adding `--tags` or `:line` if needed. Show the user the exact command and the version as they come out, and ask "Shall I launch it?".
+5. **Only with "yes"**: `{{QACH}} run --plan <id>`. One yes covers one plan. If the plan expired or the repo changed, repeat the dry-run and ask again.
+6. Tell them it runs in the background and that a notification will arrive. **End the turn**: no waiting and no checking.
 
-## Varias corridas
-Si pide otra mientras corre la primera, seguí el mismo protocolo: se suma al mismo lote y al mismo reporte. BrowserStack corre hasta 2 en paralelo y el resto espera en cola. Nunca canceles ni pises otras corridas para hacer lugar.
+## Several runs
+If they ask for another one while the first is running, follow the same protocol: it joins the same batch and the same report. BrowserStack runs up to 2 in parallel and the rest wait in the queue. Never cancel or overwrite other runs to make room.
 
-## Estado y resultados
-- "¿Cómo va?": un solo `{{QACH}} status`, y respondé con lo que dice.
-- Al terminar: `{{QACH}} report`. Si hay fallas, ofrecé diagnóstico (qach-runner) o bug (qach-jira).
-- Si el lote tiene un issue asociado, el texto de Jira se regenera solo; `{{QACH}} jira <KEY> --show` lo muestra.
-- Corridas hechas por fuera de qach: `{{QACH}} import --results <carpeta> --since <HH:MM> [--jira KEY]`.
+## Status and results
+- "How is it going?": a single `{{QACH}} status`, and answer with what it says.
+- When it ends: `{{QACH}} report`. If there are failures, offer a diagnosis (qach-runner) or a bug (qach-jira).
+- If the batch has an associated issue, the Jira text is regenerated on its own; `{{QACH}} jira <KEY> --show` shows it.
+- Runs made outside qach: `{{QACH}} import --results <folder> --since <HH:MM> [--jira KEY]`.
 
-## Anti-loop y presupuesto
-- Salida 4 con "FRENO": la misma falla se repitió 2 veces. No relances: diagnosticá. `--force` solo si el usuario lo pide con esas palabras.
-- Salida 4 por cantidad de corridas del lote: avisá y preguntá si arranca un lote nuevo más tarde.
-- Salida 3 (ceremonia previa: VPN, ambiente): mostrá el motivo y la ayuda, y esperá a que el usuario diga que lo resolvió.
-- Logs: solo `{{QACH}} logs <id> --failed` o `--grep "<regex>"`, como máximo 80 líneas.
-- Capturas: solo con permiso del usuario, como máximo 3 por lote.
-- Cancelar: `{{QACH}} cancel <id>` o `{{QACH}} cancel --batch`, solo si el usuario lo pide.
+## Anti-loop and budget
+- Exit 4 with "FRENO": the same failure repeated 2 times. Don't relaunch: diagnose. `--force` only if the user asks for it in those words.
+- Exit 4 because of the number of runs in the batch: warn and ask whether to start a new batch later.
+- Exit 3 (pre-run ceremony: VPN, environment): show the reason and the help, and wait for the user to say they fixed it.
+- Logs: only `{{QACH}} logs <id> --failed` or `--grep "<regex>"`, at most 80 lines.
+- Screenshots: only with the user's permission, at most 3 per batch.
+- Cancel: `{{QACH}} cancel <id>` or `{{QACH}} cancel --batch`, only if the user asks.

@@ -1,41 +1,41 @@
 ---
 name: qach-bugs
-description: Redacción de bugs a partir de corridas fallidas con plantilla, criterios de severidad y prioridad, pasos que salen del escenario y evidencia. Usar cuando hay que reportar un defecto.
+description: Writing bugs from failed runs with a template, severity and priority criteria, steps taken from the scenario, and evidence. Use when a defect has to be reported.
 ---
 # Bugs
 
-## Pasos
-1. Confirmá que es un bug de la app y no del test (ver qach-diagnosis). Si hay dudas, preguntá.
-2. `{{QACH}} bug <run> [--scenario "<texto>"]`: deja un borrador en `.qach/jira/bugs/` con los pasos del escenario, el resultado esperado (los Then), el actual (paso y error), la causa, la frecuencia y la evidencia. Usa la plantilla del equipo si existe (`{{QACH}} template show bug`); si no, la base.
-3. Completá:
-   - título: `[Funcionalidad] qué falla y en qué condición`;
-   - resumen;
-   - severidad y prioridad sugeridas.
+## Steps
+1. Confirm it's an app bug and not a test bug (see qach-diagnosis). If in doubt, ask.
+2. `{{QACH}} bug <run> [--scenario "<text>"]`: leaves a draft in `.qach/jira/bugs/` with the scenario's steps, the expected result (the Thens), the actual one (step and error), the cause, the frequency and the evidence. It uses the team's template if there is one (`{{QACH}} template show bug`); otherwise, the base one.
+3. Fill in:
+   - title: `[Functionality] what fails and under what condition`;
+   - summary;
+   - suggested severity and priority.
 
-   Los pasos van en lenguaje de usuario, sin selectores.
-4. Datos de prueba: solo si el usuario autoriza incluirlos.
-5. Devolvé el borrador a qach para el sí. Se crea en Jira solo con el texto aprobado.
+   Steps go in user language, without selectors. The text follows the language of the team's template.
+4. Test data: only if the user authorizes including it.
+5. Return the draft to qach for the yes. It's created in Jira only with the approved text.
 
-## Plantilla desde un bug real
-Si el equipo no tiene plantilla (`{{QACH}} template list` dice "base") y el usuario pasa la key de un bug real como ejemplo:
-1. qach-analyst lo lee (`getJiraIssue`) y devuelve sus secciones, en orden y con sus títulos.
-2. Armá la plantilla con esas secciones y los `{{campos}}` del CLI donde correspondan (`{{pasos}}`, `{{esperado}}`, `{{actual}}`, `{{evidencia}}`…; ver `{{QACH}} template show bug`). Lo que el CLI no sabe queda como `(completar)`. Sin datos del bug de ejemplo.
-3. Con el OK del usuario: `{{QACH}} template set bug`. El tipo de issue, si no es `Bug`: `{{QACH}} config set jira.tipos.bug "<tipo>"`.
+## Template from a real bug
+If the team has no template (`{{QACH}} template list` says "base") and the user passes the key of a real bug as an example:
+1. qach-analyst reads it (`getJiraIssue`) and returns its sections, in order and with their titles.
+2. Build the template with those sections and the CLI's `{{fields}}` where they fit (`{{pasos}}`, `{{esperado}}`, `{{actual}}`, `{{evidencia}}`…; see `{{QACH}} template show bug`). What the CLI doesn't know stays as `(completar)`. No data from the example bug.
+3. With the user's OK: `{{QACH}} template set bug`. The issue type, if it isn't `Bug`: `{{QACH}} config set jira.tipos.bug "<type>"`.
 
-Hasta que haya plantilla propia, se usa la base.
+Until there is a team template, the base one is used.
 
-## Severidad (impacto)
-| Severidad | Criterio |
+## Severity (impact)
+| Severity | Criterion |
 |---|---|
-| Bloqueante | impide usar una funcionalidad principal y no hay alternativa |
-| Crítica | pérdida o corrupción de datos, error en montos, seguridad |
-| Mayor | la funcionalidad falla pero hay alternativa, o afecta a muchos usuarios |
-| Menor | falla acotada, o texto o UI con impacto bajo |
+| Blocker | prevents using a main functionality and there is no workaround |
+| Critical | data loss or corruption, wrong amounts, security |
+| Major | the functionality fails but there is a workaround, or it affects many users |
+| Minor | limited failure, or text or UI with low impact |
 
-## Prioridad (urgencia)
-- Alta: bloquea la release o las pruebas de otros.
-- Media: entra en el sprint.
-- Baja: puede esperar.
+## Priority (urgency)
+- High: blocks the release or other people's testing.
+- Medium: goes into the sprint.
+- Low: can wait.
 
-## Evidencia mínima
-Versión de app, ambiente, target, build o Allure, captura del paso que falló (si hay permiso) y frecuencia (intentos).
+## Minimum evidence
+App version, environment, target, build or Allure, screenshot of the failed step (if there is permission) and frequency (attempts).

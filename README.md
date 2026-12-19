@@ -33,6 +33,7 @@ qach setup
 - `npm link` deja el comando `qach` en el PATH. Es opcional: sin él, los agentes lo llaman con `node <kit>/bin/qach.js`.
 - `qach setup` instala 8 agentes en `~/.copilot/agents` y 12 skills en `~/.copilot/skills`. Si encuentra el MCP de Atlassian en tu `mcp.json` (solo lo lee), habilita sus tools: lectura de Jira y Confluence para el análisis, y escritura (siempre con tu sí) para el subagente de Jira.
 - Volvé a correr `qach setup` después de actualizar el kit o de cambiar los modelos.
+- Idioma: las instrucciones de agentes y skills están en inglés (es la fuente única y gasta menos tokens), y los agentes te hablan en español. Para que te hablen en inglés: `qach setup --lang en` (y `--lang es` para volver). Queda guardado para los próximos `setup`. Las plantillas de Jira y lo que muestra el CLI siguen en español.
 
 En cada repo de tests, desde la raíz:
 ```bash
@@ -71,7 +72,7 @@ Elegí **qach** en el selector de agentes del chat y pedí:
 | `qach-reviewer` | Gate de cierre, auditoría del repo y propuestas de mejora | medio |
 | `qach-jira` | Bugs, evidencia, historias, test sets, test cases y test plans; Jira por MCP | barato |
 
-Los niveles están en [`models.json`](modelos.json), cada uno como una lista con preferencia: si el primer modelo no está disponible, se usa el siguiente.
+Los niveles están en [`modelos.json`](modelos.json), cada uno como una lista con preferencia: si el primer modelo no está disponible, se usa el siguiente.
 
 ```bash
 qach models
@@ -113,7 +114,7 @@ qach import --results allure-results --since 15:20 --jira ABC-101
 
 ## Ciclo de regresión
 Al arrancar el sprint ("arranca la regresión"):
-1. La JQL del tablero (`regression.jql`, distinta en cada tablero) trae las historias del ciclo, con sus test sets.
+1. La JQL del tablero (`regresion.jql`, distinta en cada tablero) trae las historias del ciclo, con sus test sets.
 2. `qach regression prepare` suma el **núcleo**, los test sets que siempre van y que cargás una vez con `qach regression core add`, junto con los de las historias. Recorta por capacidad (días × casos por día) y avisa qué historias no tienen casos.
 3. Con tu sí, qach-jira crea el test plan con la etiqueta (o fixVersion) de la versión y linkea las historias.
 4. `qach regression checklist` deja lo que se hace a mano en Xray, como sumar los test sets al test plan o crear la ejecución. Hoy `xray.modo` es `manual`; la carga por API de Xray queda para cuando se defina.
@@ -146,18 +147,18 @@ Al arrancar el sprint ("arranca la regresión"):
 | `regression` | Ciclo de regresión: JQL, núcleo, borrador del test plan, checklist |
 | `config` · `models` · `decision` · `improvements` | Configuración, aprendizajes y mejora continua |
 
-Los nombres de agentes, skills, comandos, subcomandos y flags están en inglés; la config, las instrucciones y lo que qach te muestra siguen en español. Los nombres de antes en español (`mejoras aplicada`, `--fusionar`…) siguen andando por un tiempo.
+Los nombres de agentes, skills, comandos, subcomandos y flags están en inglés; la config y lo que qach te muestra siguen en español. Los nombres de antes en español (`mejoras aplicada`, `--fusionar`…) siguen andando por un tiempo.
 
 La salida es corta (30 líneas como máximo, salvo `--all`). Códigos de salida: **0** ok · **1** falla · **2** hay que preguntarte algo · **3** falló la ceremonia previa · **4** presupuesto agotado o freno · **64** error de uso.
 
 ## Qué guarda `.qach/` en cada repo
 - `config.json`: stack, rutas, targets, versión de app, alias, causas, glosario, ceremonia, presupuesto, archivos protegidos, y cómo trabaja el equipo (Jira, semántica de casos, regresión).
-- `knowledge.md`, `decisiones.md` y `titles.json`.
-- `templates/`: las plantillas propias del equipo.
-- `analysis/`, `cases/` y `regression/`: análisis de historias, registro historia → test set → casos, y ciclos de regresión.
+- `conocimiento.md`, `decisiones.md` y `titulos.json`.
+- `plantillas/`: las plantillas propias del equipo.
+- `analisis/`, `casos/` y `regresion/`: análisis de historias, registro historia → test set → casos, y ciclos de regresión.
 - `hooks/usuarios.mjs`: de dónde sacar el usuario de cada escenario; se adapta a cada repo.
 - `runs/`, `jira/` y `auditorias/`: evidencia, textos e informes.
-- `improvements/`: copia de los documentos de mejora generados en este repo.
+- `mejoras/`: copia de los documentos de mejora generados en este repo.
 
 `install` crea `hooks/`, `runs/`, `planes/`, `jira/` y `auditorias/`; el resto aparece cuando usás cada función. Una carpeta vacía es una función que todavía no usaste, no un residuo: no hace falta borrarla.
 

@@ -1,36 +1,36 @@
 ---
 name: qach-diagnosis
-description: Diagnóstico de corridas fallidas con reportes filtrados, tabla de causas conocidas, freno por falla repetida y uso limitado de logs y capturas.
+description: Diagnosis of failed runs with filtered reports, a table of known causes, a brake on repeated failures and limited use of logs and screenshots.
 ---
-# Diagnóstico
+# Diagnosis
 
-## Orden (cortá apenas tengas la causa)
-1. `{{QACH}} report`: escenarios fallidos, causa clasificada, paso que falló y reintentos.
-2. `{{QACH}} logs <run> --failed` (máximo 80 líneas filtradas). Para algo puntual, `--grep "<regex>"`.
-3. Una lectura puntual del step o page object implicado (`ruta:línea`), de a 40 líneas.
-4. Capturas solo si el usuario dio permiso: `{{QACH}} screenshots <run>` (máximo 3 por lote), y mirá solo la del paso que falló.
+## Order (stop as soon as you have the cause)
+1. `{{QACH}} report`: failed scenarios, classified cause, failed step and retries.
+2. `{{QACH}} logs <run> --failed` (at most 80 filtered lines). For something specific, `--grep "<regex>"`.
+3. One targeted read of the step or page object involved (`path:line`), 40 lines at a time.
+4. Screenshots only if the user gave permission: `{{QACH}} screenshots <run>` (at most 3 per batch), and look only at the one for the failed step.
 
-## Causas y acción sugerida
-| Causa | Señales | Acción |
+## Causes and suggested action
+| Cause | Signals | Action |
 |---|---|---|
-| Sesión o infraestructura | sesión remota caída, sin dispositivo | reintentar una vez; si se repite, avisar |
-| Red o ambiente | timeouts de red, 5xx, DNS | revisar ambiente o VPN; no es un bug del test |
-| App cerrada | crash, la app terminó | bug de la app, con evidencia |
-| Elemento no encontrado | selector, espera | revisar el page object; si cambió la UI, ajustar el test |
-| Timeout | espera agotada | revisar la condición de espera o la performance; no subir timeouts a ciegas |
-| Aserción | expected / received | comparar con el criterio de aceptación: ¿bug o test desactualizado? |
-| Step indefinido | undefined step | falta la step definition o el texto no coincide |
-| Dato | usuario bloqueado, sin saldo | pedirle otro dato al usuario |
+| Session or infrastructure | remote session down, no device | retry once; if it repeats, warn |
+| Network or environment | network timeouts, 5xx, DNS | check the environment or VPN; not a test bug |
+| App closed | crash, the app terminated | app bug, with evidence |
+| Element not found | selector, wait | check the page object; if the UI changed, adjust the test |
+| Timeout | wait exhausted | check the wait condition or performance; don't raise timeouts blindly |
+| Assertion | expected / received | compare with the acceptance criterion: bug or outdated test? |
+| Undefined step | undefined step | the step definition is missing or the text doesn't match |
+| Data | user blocked, no balance | ask the user for other data |
 
-Las causas propias del repo se agregan en la config (`causas`, con patrón regex y causa) y tienen prioridad sobre estas.
+The repo's own causes are added in the config (`causas`, with a regex pattern and a cause) and take priority over these.
 
-## Antes de culpar al selector
-- "Elemento no encontrado" no prueba que el selector esté roto: revisá también el paso anterior y la pantalla de entrada (puede haber cambiado la ruta).
-- Separá evidencia de hipótesis. Sin confirmación, no la registres como causa.
-- El historial de git puede mostrar una implementación anterior, pero no cómo se perdió: atribuilo a un merge solo si el diff lo demuestra.
+## Before blaming the selector
+- "Element not found" doesn't prove the selector is broken: also check the previous step and the entry screen (the route may have changed).
+- Separate evidence from hypothesis. Without confirmation, don't record it as the cause.
+- Git history can show a previous implementation, but not how it was lost: attribute it to a merge only if the diff proves it.
 
-## Freno
-Si la misma firma de falla aparece en 2 corridas seguidas del mismo feature y target, el CLI frena con salida 4. No propongas reintentar: proponé bug, ajuste del test o cambio de dato.
+## Brake
+If the same failure signature shows up in 2 consecutive runs of the same feature and target, the CLI brakes with exit 4. Don't propose retrying: propose a bug, a test adjustment or a data change.
 
-## Salida
-Una línea por falla: `escenario — causa — evidencia (ruta:línea | build) — acción`. Máximo 20 líneas. Si aparece un patrón de error nuevo que se va a repetir, sugerí agregarlo a `causas`.
+## Output
+One line per failure: `scenario — cause — evidence (path:line | build) — action`. At most 20 lines. If a new error pattern shows up that will repeat, suggest adding it to `causas`.

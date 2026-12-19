@@ -58,6 +58,6 @@ export default async function cobertura(ctx) {
     }
     lineas.push(`${i + 1}. "${texto}" → ${linea}`);
   });
-  lineas.unshift(`Cobertura de ${pasos.length} pasos (${sinCobertura} sin cobertura). La decisión redundante / extiende / nuevo la toma qach-designer.`);
+  lineas.unshift(`Cobertura de ${pasos.length} pasos (${sinCobertura} sin cobertura). La decisión redundant / extends / new la toma qach-designer.`);
   return { codigo: EXIT.OK, lineas, completo: true };
 }

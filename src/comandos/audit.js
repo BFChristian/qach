@@ -1,4 +1,4 @@
-// qach audit [--since <commit|rama|AAAA-MM-DD|ultima>]: auditoría determinística del repo de tests.
+// qach audit [--since <commit|rama|AAAA-MM-DD|last>]: auditoría determinística del repo de tests.
 // Primero esto (barato); después qach-reviewer mira los hallazgos y una muestra con criterio.
 import path from 'node:path';
 import { contextoRepo, leerEstado, guardarEstado } from '../config.js';
@@ -22,8 +22,8 @@ export default async function auditar(ctx) {
   }
   let alcance = null;
   let descripcion = 'repo completo';
-  let desde = typeof ctx.flags.since === 'string' ? ctx.flags.since : ctx.flags.last ? 'ultima' : null;
-  if (desde === 'ultima') {
+  let desde = typeof ctx.flags.since === 'string' ? ctx.flags.since : ctx.flags.last ? 'last' : null;
+  if (desde === 'last' || desde === 'ultima') {
     if (!estado.ultimoCommitAuditado) throw new QachError(EXIT.PREGUNTAR, 'Todavía no hay una auditoría previa.', ['PREGUNTA: ¿Audito el repo completo (qach audit) o desde una fecha (--since AAAA-MM-DD)?']);
     desde = estado.ultimoCommitAuditado;
   }

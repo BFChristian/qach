@@ -1,44 +1,45 @@
 ---
 name: qach-analysis
-description: Análisis funcional de una historia de Jira con su documentación de Confluence (de qué se trata, reglas, flujos, datos, dudas) y si ya tiene test set y test cases. Usar ante "analizá ABC-123", "¿de qué se trata esta historia?", o antes de sugerir casos o automatizar.
+description: Functional analysis of a Jira story with its Confluence documentation (what it's about, rules, flows, data, doubts) and whether it already has a test set and test cases. Use on "analyze ABC-123", "what is this story about?", or before suggesting cases or automating, in any language.
 ---
-# Análisis de una historia
+# Analysis of a story
 
-## Antes de leer nada
-`{{QACH}} analysis show <KEY>`. Si ya hay un análisis guardado, partí de ese. Volvé a leer Jira solo si el usuario dice que la historia cambió.
+## Before reading anything
+`{{QACH}} analysis show <KEY>`. If there is already a saved analysis, start from it. Read Jira again only if the user says the story changed.
 
-## Leer (con MCP)
-1. `getJiraIssue <KEY>`: resumen, descripción, criterios de aceptación y links (épica, historias relacionadas, test sets y tests). Comentarios: solo los últimos 5, y solo si la descripción no alcanza.
-2. Confluence: `searchConfluenceUsingCql` con 2 o 3 términos de negocio de la historia. Primero bajo las páginas de `{{QACH}} config get confluence.paginas` (`ancestor in (<ids>)`), después en los espacios de `confluence.espacios` y recién después en todo el sitio. Leé como máximo 3 páginas con `getConfluencePage`, y de cada una solo las secciones relevantes.
-3. Sin MCP: pedí con `PREGUNTA:` que el usuario pegue la historia y la documentación.
+## Read (with MCP)
+1. `getJiraIssue <KEY>`: summary, description, acceptance criteria and links (epic, related stories, test sets and tests). Comments: only the last 5, and only if the description isn't enough.
+2. Confluence: `searchConfluenceUsingCql` with 2 or 3 business terms from the story. First under the pages of `{{QACH}} config get confluence.paginas` (`ancestor in (<ids>)`), then in the spaces of `confluence.espacios` and only after that in the whole site. Read at most 3 pages with `getConfluencePage`, and from each one only the relevant sections.
+3. Without MCP: ask with `PREGUNTA:` for the user to paste the story and the documentation.
 
-## Buscar en Jira
-Primero con el filtro del equipo: `({{QACH}} config get jira.filtro) AND <lo pedido>`. Ampliá a todo el sitio solo si no hay resultados suficientes, y decí que ampliaste. Sin filtro configurado, usá `project = <jira.proyecto>`.
+## Search Jira
+First with the team's filter: `({{QACH}} config get jira.filtro) AND <what was asked>`. Widen to the whole site only if there aren't enough results, and say that you widened it. Without a configured filter, use `project = <jira.proyecto>`.
 
-## Escribir el análisis (máximo 80 líneas)
+## Write the analysis (at most 80 lines)
+Write it in the language you answer in, with these sections:
 ```
-## <KEY> · <título>
-### De qué se trata
-(3 a 5 líneas, sin jerga técnica: qué cambia, para quién y por qué)
-### Reglas de negocio
-### Flujos
-(principal y alternativos)
-### Datos y precondiciones
-### Fuera de alcance
-### Dudas
-(cada una como pregunta concreta para el usuario o el equipo)
-### Cobertura en Jira
-test set <KEY y nombre | no tiene> · test cases <cantidad y keys | no tiene>
-### Fuentes
-<KEY> · <páginas de Confluence con su título>
+## <KEY> · <title>
+### What it's about
+(3 to 5 lines, no technical jargon: what changes, for whom and why)
+### Business rules
+### Flows
+(main and alternatives)
+### Data and preconditions
+### Out of scope
+### Doubts
+(each one as a concrete question for the user or the team)
+### Coverage in Jira
+test set <KEY and name | none> · test cases <count and keys | none>
+### Sources
+<KEY> · <Confluence pages with their title>
 ```
-Guardalo:
+Save it:
 ```
 {{QACH}} analysis save <KEY> <<'EOF'
 …
 EOF
 ```
 
-## Después
-- Sugerir casos: seguí la skill qach-test-cases. No los crees: eso lo hace qach-jira con el sí del usuario.
-- Cambios del usuario: ajustá sobre el análisis guardado (sin volver a leer Jira ni Confluence) y guardalo de nuevo.
+## After
+- Suggest cases: follow the qach-test-cases skill. Don't create them: qach-jira does that with the user's yes.
+- User changes: adjust the saved analysis (without reading Jira or Confluence again) and save it again.

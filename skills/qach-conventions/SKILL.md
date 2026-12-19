@@ -1,38 +1,38 @@
 ---
 name: qach-conventions
-description: Normas no negociables para escribir y revisar código de tests (Gherkin, steps, page objects, nombres, tags, datos, esperas). Usar al diseñar, implementar o revisar tests.
+description: Non-negotiable rules for writing and reviewing test code (Gherkin, steps, page objects, names, tags, data, waits). Use when designing, implementing or reviewing tests.
 ---
-# Normas de tests
+# Test conventions
 
-Aplican siempre. Las convenciones del repo (`.qach/conocimiento.md`) mandan sobre el estilo, nunca sobre estas reglas.
+They always apply. The repo's conventions (`.qach/conocimiento.md`) rule over style, never over these rules.
 
-Detalle por stack (leé solo la del stack del repo, que dice `{{QACH}} status`): `referencias/wdio-cucumber.md`, `referencias/playwright.md` o `referencias/generico.md`.
+Detail per stack (read only the one for the repo's stack, as `{{QACH}} status` says): `referencias/wdio-cucumber.md`, `referencias/playwright.md` or `referencias/generico.md`.
 
 ## Gherkin
-- Un feature por funcionalidad y un escenario por comportamiento. El nombre del escenario es el resultado esperado, sin "test" ni "verificar que".
-- Pasos en el idioma que ya usa el repo, sin detalles de UI ("toco el botón azul") ni datos técnicos (selectores, ids).
-- Given es el estado, When es una acción y Then es un resultado observable. Un solo When por escenario, salvo flujos encadenados justificados.
-- Variaciones de datos: Scenario Outline con Examples, no escenarios copiados.
-- Los valores de Examples y los argumentos de los pasos van en el idioma del feature, sobre todo los que se interpolan en el nombre del escenario: nada de nombres que mezclen idiomas. El texto de la app que se valida (labels, mensajes) vive en los datos de prueba del repo, con clave en el idioma del feature, y el step lo resuelve desde ahí.
-- Background solo para precondiciones comunes a todos los escenarios del feature.
-- Tags: los que pide el repo (issue, suite, plataforma). Cada escenario tiene al menos uno, propio o heredado del feature.
-- Cada escenario automatizado lleva el tag del test case que cubre (`@KEY`, de `qach cases verify`) y un nombre coherente con el del caso.
+- One feature per functionality and one scenario per behavior. The scenario's name is the expected result, without "test" or "verify that".
+- Steps in the language the repo already uses, without UI details ("I tap the blue button") or technical data (selectors, ids).
+- Given is the state, When is an action and Then is an observable result. A single When per scenario, except for justified chained flows.
+- Data variations: Scenario Outline with Examples, not copied scenarios.
+- Examples values and step arguments go in the feature's language, especially the ones interpolated into the scenario name: no names mixing languages. The app text being validated (labels, messages) lives in the repo's test data, with a key in the feature's language, and the step resolves it from there.
+- Background only for preconditions common to every scenario in the feature.
+- Tags: the ones the repo requires (issue, suite, platform). Every scenario has at least one, its own or inherited from the feature.
+- Every automated scenario carries the tag of the test case it covers (`@KEY`, from `qach cases verify`) and a name consistent with the case's.
 
 ## Steps
-- Reutilizar antes que crear: el texto del paso tiene que coincidir con uno existente. Parametrizar con `{string}` o `{int}` en vez de duplicar.
-- Un step no tiene lógica de negocio ni selectores: llama a page objects.
-- Nada de esperas fijas (`pause`, `sleep`, `waitForTimeout`): se espera por condición.
-- Sin `console.log` de depuración y sin `.only` ni `.skip` olvidados.
+- Reuse before creating: the step text has to match an existing one. Parameterize with `{string}` or `{int}` instead of duplicating.
+- A step has no business logic or selectors: it calls page objects.
+- No fixed waits (`pause`, `sleep`, `waitForTimeout`): wait for a condition.
+- No debugging `console.log` and no forgotten `.only` or `.skip`.
 
-## Page y screen objects
-- Un objeto por pantalla o componente, con los selectores agrupados y métodos con nombre de acción del usuario.
-- Selectores estables (ids de accesibilidad, `data-testid`) antes que XPath o textos.
+## Page and screen objects
+- One object per screen or component, with the selectors grouped and methods named after user actions.
+- Stable selectors (accessibility ids, `data-testid`) before XPath or texts.
 
-## Datos
-- Nada de credenciales, tokens ni datos personales en el código: vienen de la config o de los datos de prueba del repo.
-- No modificar archivos de datos compartidos ni `.env`.
+## Data
+- No credentials, tokens or personal data in the code: they come from the config or the repo's test data.
+- Don't modify shared data files or `.env`.
 
-## Archivos
-- No crear `.spec` ni `.test` en repos Gherkin.
-- No tocar las confs del runner sin un pedido explícito.
-- Nunca editar ni versionar las confs envoltorio `.qach-*`: las genera qach en cada corrida y las borra al terminar. Un cambio de conf va en la original.
+## Files
+- Don't create `.spec` or `.test` in Gherkin repos.
+- Don't touch the runner confs without an explicit request.
+- Never edit or commit the `.qach-*` wrapper confs: qach generates them on each run and deletes them at the end. A conf change goes in the original.

@@ -1,39 +1,39 @@
 ---
 name: qach-audit
-description: Auditoría del repo de tests contra las normas, completa o desde una fecha o commit (migraciones, PRs sin revisar). Primero escaneo determinístico, después revisión por muestreo e informe por severidad.
+description: Audit of the test repo against the conventions, complete or since a date or commit (migrations, unreviewed PRs). First a deterministic scan, then a sampled review and a report by severity.
 ---
-# Auditoría
+# Audit
 
-## Cuándo y qué alcance
-Después de una migración, de una racha de PRs sin revisar, o a pedido del usuario.
-- Todo el repo: `{{QACH}} audit`.
-- Desde la última auditoría: `--since ultima`.
-- Desde un commit o rama: `--since <ref>`.
-- Desde una fecha: `--since 2026-11-01`.
+## When and what scope
+After a migration, a streak of unreviewed PRs, or at the user's request.
+- The whole repo: `{{QACH}} audit`.
+- Since the last audit: `--since last`.
+- Since a commit or branch: `--since <ref>`.
+- Since a date: `--since 2026-11-01`.
 
-## Pasos
-1. `{{QACH}} audit [--since …]`: hallazgos determinísticos por regla, con `ruta:línea`, e informe en `.qach/auditorias/`.
-2. Muestreo con criterio (máximo 8 archivos): los features y steps con más hallazgos y 2 o 3 al azar del alcance. Buscá lo que las reglas no ven:
-   - escenarios que no prueban lo que dice su nombre, o Then sin aserción real;
-   - pasos con detalles de UI o datos técnicos;
-   - lógica duplicada entre steps o page objects;
-   - datos de prueba hardcodeados o compartidos que crean dependencias;
-   - escenarios que dependen del orden.
-3. Agregá tu sección al informe:
+## Steps
+1. `{{QACH}} audit [--since …]`: deterministic findings per rule, with `path:line`, and a report in `.qach/auditorias/`.
+2. Judgment-based sampling (at most 8 files): the features and steps with the most findings and 2 or 3 random ones from the scope. Look for what the rules can't see:
+   - scenarios that don't test what their name says, or a Then without a real assertion;
+   - steps with UI details or technical data;
+   - logic duplicated between steps or page objects;
+   - hardcoded or shared test data that creates dependencies;
+   - scenarios that depend on the order.
+3. Add your section to the report:
    ```
    {{QACH}} audit --criteria <<'EOF'
    …
    EOF
    ```
-4. Devolvé el resumen priorizado.
+4. Return the prioritized summary.
 
-## Severidad
-- **Alta**: rompe o invalida resultados (`.only`, credenciales, steps ambiguos o indefinidos, rutas de conf rotas, aserciones vacías).
-- **Media**: deuda que causa flakiness o mantenimiento (esperas fijas, duplicados, page objects sin uso, nombres repetidos).
-- **Baja**: estilo y consistencia (tags faltantes, nombres poco claros).
+## Severity
+- **High**: breaks or invalidates results (`.only`, credentials, ambiguous or undefined steps, broken conf paths, empty assertions).
+- **Medium**: debt that causes flakiness or maintenance (fixed waits, duplicates, unused page objects, repeated names).
+- **Low**: style and consistency (missing tags, unclear names).
 
-## Formato de salida
-| Sev | Regla | ruta:línea | Qué pasa | Sugerencia |
+## Output format
+| Sev | Rule | path:line | What happens | Suggestion |
 |---|---|---|---|---|
 
-Máximo 25 filas; el resto queda en el informe. No cambiás nada: la corrección es un pedido aparte.
+At most 25 rows; the rest stays in the report. You don't change anything: the fix is a separate request.

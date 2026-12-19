@@ -1,32 +1,32 @@
 ---
 name: qach-coverage
-description: Búsqueda de cobertura existente por paso y decisión redundante, extiende o nuevo antes de diseñar un caso de prueba. Incluye la plantilla de solicitud de implementación.
+description: Search for existing coverage step by step and the redundant, extends or new decision before designing a test case. Includes the implementation request template.
 ---
-# Cobertura
+# Coverage
 
-## Búsqueda (qach-explorer)
-1. Escribí el caso pedido como pasos Gherkin tentativos, sin inventar datos.
-2. `{{QACH}} coverage "<paso 1>" "<paso 2>" …`, o `{{QACH}} coverage --file <borrador.feature>`.
-3. Interpretá cada paso:
-   - `objeto de prueba?`: el mismo paso ya está en escenarios, así que puede que el caso ya exista.
-   - `camino: ruta:línea`: hay una step definition reutilizable.
-   - `sin cobertura` (con o sin parecidos): hará falta un step nuevo, o reformular el paso para reutilizar uno parecido.
-4. Devolvé la tabla `| # | Paso | Resultado | ruta:línea |` y los escenarios candidatos a "ya cubierto".
+## Search (qach-explorer)
+1. Write the requested case as tentative Gherkin steps, without inventing data.
+2. `{{QACH}} coverage "<step 1>" "<step 2>" …`, or `{{QACH}} coverage --file <draft.feature>`.
+3. Read each step's result (the CLI prints these labels):
+   - `objeto de prueba?`: the same step is already in scenarios, so the case may already exist.
+   - `camino: path:line`: there is a reusable step definition.
+   - `sin cobertura` (with or without similar ones): a new step will be needed, or rephrase the step to reuse a similar one.
+4. Return the table `| # | Step | Result | path:line |` and the scenarios that may mean "already covered".
 
-## Decisión (qach-designer)
-- `redundante`: todos los pasos y el resultado esperado ya están en un escenario o en una fila de Examples.
-- `extiende <ruta:línea>`: el escenario existe y el caso es una variante de datos (fila nueva en Examples) o un resultado adicional.
-- `nuevo`: es un comportamiento distinto. Va en el feature de esa funcionalidad; un feature nuevo solo si no hay ninguno.
+## Decision (qach-designer)
+- `redundant`: all the steps and the expected result are already in a scenario or in an Examples row.
+- `extends <path:line>`: the scenario exists and the case is a data variant (new Examples row) or an additional result.
+- `new`: it's a different behavior. It goes in that functionality's feature; a new feature only if there is none.
 
-## Plantilla de solicitud de implementación
+## Implementation request template
 ```
-### Solicitud: <título corto>
-- Decisión: <redundante | extiende ruta:línea | nuevo>
-- Archivos: <feature> · <steps> · <page objects>
-- Escenarios: (borrador Gherkin)
-- Steps nuevos: "<texto del paso>" → <archivo de steps sugerido>
-- Page objects: reutilizar <ruta> · nuevo <nombre> (solo si es imprescindible)
+### Request: <short title>
+- Decision: <redundant | extends path:line | new>
+- Files: <feature> · <steps> · <page objects>
+- Scenarios: (Gherkin draft)
+- New steps: "<step text>" → <suggested steps file>
+- Page objects: reuse <path> · new <name> (only if essential)
 - Tags: <tags>
-- Datos: <de dónde salen; nunca valores sensibles>
-- Fuera de alcance: <lo que no se toca>
+- Data: <where it comes from; never sensitive values>
+- Out of scope: <what is not touched>
 ```
