@@ -29,8 +29,23 @@ The repo's own causes are added in the config (`causas`, with a regex pattern an
 - Separate evidence from hypothesis. Without confirmation, don't record it as the cause.
 - Git history can show a previous implementation, but not how it was lost: attribute it to a merge only if the diff proves it.
 
+## Verdict
+Suggest one per failure; the user decides it and qach records it with `{{QACH}} verdict`:
+| Verdict | When |
+|---|---|
+| `app` | the app does something the acceptance criterion doesn't allow, or crashes |
+| `test` | the step, page object or data in the test is wrong or outdated |
+| `env` | the environment, network, VPN or remote device failed |
+| `data` | the test user or its data isn't in the needed state |
+| `flaky` | it passed on retry, or fails and passes with no change |
+
+A failure that passed only on retry is a `flaky` candidate: say so, even when everything ended OK.
+
 ## Brake
-If the same failure signature shows up in 2 consecutive runs of the same feature and target, the CLI brakes with exit 4. Don't propose retrying: propose a bug, a test adjustment or a data change.
+If the same failure signature shows up in 2 consecutive runs of the same feature and target, the CLI brakes with exit 4. Don't propose retrying: propose a bug, a test adjustment or a data change. Failures with an `env`, `data` or `flaky` verdict don't count.
+
+## History of a version
+`{{QACH}} report --app <version>` shows whether a failure is new or repeats across batches with that version.
 
 ## Output
-One line per failure: `scenario — cause — evidence (path:line | build) — action`. At most 20 lines. If a new error pattern shows up that will repeat, suggest adding it to `causas`.
+One line per failure: `scenario — cause — evidence (path:line | build | session) — suggested verdict — action`. At most 20 lines. If a new error pattern shows up that will repeat, suggest adding it to `causas`.

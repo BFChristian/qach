@@ -3,7 +3,7 @@
 // Nunca toca repos, ni el mcp.json de VS Code (solo lo lee para detectar el MCP de Jira).
 import fs from 'node:fs';
 import path from 'node:path';
-import { rutasPerfil, cargarModelos, detectarMcpJira, detectarMcpJiraClaude, toolClaude, TOOLS_JIRA, TOOLS_ANALIZAR, comandoQach, versionKit } from '../perfil.js';
+import { rutasPerfil, cargarModelos, detectarMcpJira, detectarMcpJiraClaude, detectarMcpBs, detectarMcpBsClaude, toolClaude, TOOLS_JIRA, TOOLS_ANALIZAR, TOOLS_BS, comandoQach, versionKit } from '../perfil.js';
 import { leerJson, escribirJson, escribirTexto, borrar, existe, asegurarDir } from '../util/fs.js';
 import { EXIT } from '../salida.js';
 
@@ -30,6 +30,8 @@ function reemplazos(texto, v) {
     .replace(/\{\{modelo:(\w+)\}\}/g, (_, n) => listaYaml(v.modelos.niveles[n] ?? []))
     .replace(/\{\{tools:jira\}\}/g, listaYaml(['read', 'execute', ...v.toolsJira]))
     .replace(/\{\{tools:analizar\}\}/g, listaYaml(['read', 'execute', ...v.toolsAnalizar]))
+    .replace(/\{\{tools:runner\}\}/g, listaYaml(['read', 'execute', ...v.toolsBs]))
+    .replace(/\{\{bs:mcp\}\}/g, v.textoBs)
     .replace(/\{\{jira:mcp\}\}/g, v.textoMcp)
     .replace(/\{\{analizar:mcp\}\}/g, v.textoMcpAnalizar)
     .replaceAll('{{idioma}}', IDIOMAS[v.idioma])
@@ -51,12 +53,12 @@ function aClaude(plantilla, v, { comoSkill }) {
       const nivel = /\{\{modelo:(\w+)\}\}/.exec(l)?.[1];
       if (nivel && v.modelos.claude[nivel]) salida.push(`model: ${v.modelos.claude[nivel]}`);
     } else if (clave === 'tools' && !comoSkill) {
-      const conMcp = /\{\{tools:(jira|analizar)\}\}/.exec(l)?.[1];
+      const conMcp = /\{\{tools:(jira|analizar|runner)\}\}/.exec(l)?.[1];
       if (conMcp) {
         // Con el MCP en la config de Claude Code: lista cerrada con sus tools. Sin él (o con un conector de claude.ai,
         // que no se puede detectar) heredan las herramientas de la sesión, menos las que editan archivos.
-        const mcp = conMcp === 'jira' ? v.toolsJira : v.toolsAnalizar;
-        salida.push(v.mcp ? `tools: Read, Bash, Skill, ${mcp.join(', ')}` : 'disallowedTools: Edit, Write, NotebookEdit');
+        const [hay, mcp] = conMcp === 'runner' ? [v.bs, v.toolsBs] : [v.mcp, conMcp === 'jira' ? v.toolsJira : v.toolsAnalizar];
+        salida.push(hay ? `tools: Read, Bash, Skill, ${mcp.join(', ')}` : 'disallowedTools: Edit, Write, NotebookEdit');
       } else {
         const alias = [...l.matchAll(/'([^']+)'/g)].map((x) => x[1]);
         const tools = [...new Set(alias.flatMap((a) => ALIAS_CLAUDE[a] ?? []))];
@@ -98,6 +100,21 @@ function valoresMcp(mcp, variante) {
     textoMcp: claude
       ? `No Jira MCP in the Claude Code config. If the session has Jira tools from a connector (\`getJiraIssue\`, \`editJiraIssue\`, \`createJiraIssue\`…), use them with these same rules. ${SITIO} Otherwise, ${markdown} If the user wants the MCP, they add it in Claude Code (\`claude mcp add\`, or Atlassian's remote MCP over stdio with \`mcp-remote\`) and run \`qach setup --claude\` again.`
       : `No Jira MCP: ${markdown} If the user wants the MCP, they configure it in VS Code and run \`qach setup\` again.`,
+  };
+}
+
+// BrowserStack: solo el link de la sesión de cada falla (qach-runner). Sin MCP, el link del build alcanza.
+function valoresBs(bs, variante) {
+  const claude = variante === 'claude';
+  const uso =
+    'only `listSessions`, with the build id from the build link in `report` (`…/builds/<id>`), to give the link of the session of each failed scenario or one that passed only on retry (match by scenario name). Nothing else from BrowserStack: no screenshots or logs.';
+  if (bs) return { bs, toolsBs: TOOLS_BS.map((t) => (claude ? toolClaude(bs.servidor, t) : `${bs.servidor}/${t}`)), textoBs: `BrowserStack through MCP (\`${bs.servidor}\`): ${uso}` };
+  return {
+    bs: null,
+    toolsBs: [],
+    textoBs: claude
+      ? `No BrowserStack MCP in the Claude Code config. If the session has BrowserStack tools from a connector: ${uso} Otherwise, the build link only.`
+      : 'No BrowserStack MCP: the build link only; the session of each scenario opens from there.',
   };
 }
 
@@ -148,9 +165,11 @@ export default async function setup(ctx) {
   if (pedido && !IDIOMAS[pedido]) return { codigo: EXIT.USO, lineas: [`Idioma desconocido: ${pedido}. Opciones: ${Object.keys(IDIOMAS).join(', ')}.`] };
   const idioma = pedido ?? (IDIOMAS[previo?.idioma] ? previo.idioma : 'es');
   const base = { modelos: cargarModelos(kit, ctx.env), qach: comandoQach(kit, ctx.env), idioma };
-  const v = { ...base, ...valoresMcp(mcp, 'copilot') };
+  const bs = detectarMcpBs(ctx.env, ctx.cwd);
+  const v = { ...base, ...valoresMcp(mcp, 'copilot'), ...valoresBs(bs, 'copilot') };
   const mcpClaude = claude ? detectarMcpJiraClaude(ctx.env, ctx.cwd) : null;
-  const vClaude = { ...base, ...valoresMcp(mcpClaude, 'claude') };
+  const bsClaude = claude ? detectarMcpBsClaude(ctx.env, ctx.cwd) : null;
+  const vClaude = { ...base, ...valoresMcp(mcpClaude, 'claude'), ...valoresBs(bsClaude, 'claude') };
   const plantillas = fs.readdirSync(path.join(kit, 'plantillas', 'copilot')).filter((f) => f.endsWith('.agent.md')).sort();
   const skills = fs.readdirSync(path.join(kit, 'skills'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
   const archivos = [];
@@ -183,7 +202,7 @@ export default async function setup(ctx) {
   }
   const quitados = quitarInstalado(previo, new Set([...archivos, ...carpetas]));
   asegurarDir(p.config);
-  escribirJson(p.manifiesto, { version: versionKit(kit), fecha: ctx.ahora().toISOString(), claude, idioma, qach: v.qach, mcpJira: mcp?.servidor ?? null, mcpJiraClaude: mcpClaude?.servidor ?? null, archivos, carpetas });
+  escribirJson(p.manifiesto, { version: versionKit(kit), fecha: ctx.ahora().toISOString(), claude, idioma, qach: v.qach, mcpJira: mcp?.servidor ?? null, mcpJiraClaude: mcpClaude?.servidor ?? null, mcpBs: bs?.servidor ?? null, mcpBsClaude: bsClaude?.servidor ?? null, archivos, carpetas });
 
   const m = v.modelos;
   const lineas = [
@@ -191,6 +210,7 @@ export default async function setup(ctx) {
     ...['barato', 'medio', 'codigo'].map((n) => `  ${n.padEnd(7)} ${(m.niveles[n] ?? []).map((x) => x.replace(/ \(copilot\)$/, '')).join(' → ')}${m.origen[n] === 'usuario' ? ' (tuyo)' : ''}`),
     `Los agentes te hablan en ${NOMBRE_IDIOMA[idioma]} (para cambiarlo: qach setup --lang ${idioma === 'es' ? 'en' : 'es'}).`,
     mcp ? `Jira: MCP "${mcp.servidor}" detectado → qach-jira puede leer y, con tu sí, escribir.` : 'Jira: sin MCP detectado → qach-jira entrega markdown y lo copia al portapapeles.',
+    ...(bs || bsClaude ? [`BrowserStack: MCP "${(bs ?? bsClaude).servidor}" detectado → qach-runner trae el link de la sesión de cada falla.`] : []),
     ...(claude
       ? [
           mcpClaude

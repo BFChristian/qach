@@ -26,7 +26,8 @@ VS Code (Copilot)                         Perfil del usuario              Repo d
 | `supervisor/` | Proceso desacoplado por lote: paralelismo por target, cola, cancelación, post-proceso |
 | `allure.js` · `resumen.js` · `causas.js` | Lectura de resultados, reintentos (del archivo entero o de un escenario), causa por regex y usuarios por hook |
 | `entorno.js` | Versión de la app desde el `.env` (solo la variable de la app) y ambientes de `.qach/ambientes/` |
-| `reporte.js` | Reporte del lote y Allure combinado (`--single-file`) |
+| `reporte.js` | Reporte del lote, fallas por versión en todos los lotes (`report --app`) y Allure combinado (`--single-file`) |
+| `veredictos.js` · `comandos/verdict.js` | Veredicto de una falla (`veredictos.json` en la carpeta de la corrida): reporte, Jira y freno |
 | `jira/` | Apilado por issue, render del texto y fusión con la descripción existente |
 | `auditoria/reglas.js` | Reglas compartidas por `validate --changed` y `audit` |
 | `perfil.js` · `comandos/setup.js` | Instalación en el perfil, modelos y detección del MCP de Atlassian |

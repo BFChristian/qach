@@ -99,7 +99,7 @@ export function buscarCorrida(repo, runId) {
 
 // Devuelve la corrida pedida o la última del lote actual.
 export function corridaPedida(repo, runId) {
-  if (runId && runId !== 'ultima') return buscarCorrida(repo, runId);
+  if (runId && runId !== 'ultima' && runId !== 'last') return buscarCorrida(repo, runId);
   const lote = loteActual(repo);
   if (!lote) return null;
   const corridas = corridasDeLote(repo, lote.id);

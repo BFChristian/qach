@@ -209,6 +209,58 @@ test('falla repetida dos veces: frena con código 4 y no deja correr de nuevo', 
   assert.equal((await qach(dir, ['screenshots'])).codigo, EXIT.PRESUPUESTO);
 });
 
+test('después de la corrida: veredicto, freno, fallas por versión, Jira y bug con evidencia', async () => {
+  const { dir } = await preparar();
+  const env = envBase({ FALSO_MS: '50', FALSO_FALLA: 'Transferencia exitosa' });
+  await planYLanzar(dir, 'transferencia', 'bs', env);
+  await esperarFinLote(dir);
+  await planYLanzar(dir, 'transferencia', 'bs', env);
+  await esperarFinLote(dir);
+  const frenada = await qach(dir, ['run', 'transferencia', '--target', 'bs', '--dry-run']);
+  assert.equal(frenada.codigo, EXIT.PRESUPUESTO, texto(frenada));
+  assert.match(texto(frenada), /qach verdict <run> "<escenario>" env\|data\|flaky/);
+
+  // Lista de fallas y veredicto (lo decide el usuario).
+  const lista = await qach(dir, ['verdict', 'last']);
+  assert.match(texto(lista), /✖ Transferencia exitosa · Elemento no encontrado.* · sin veredicto/);
+  assert.equal((await qach(dir, ['verdict', 'last', 'transferencia', 'raro'])).codigo, EXIT.USO);
+  const v = await qach(dir, ['verdict', 'last', 'transferencia', 'ambiente', 'VPN', 'caída']);
+  assert.equal(v.codigo, EXIT.OK, texto(v));
+  assert.match(texto(v), /Veredicto de "Transferencia exitosa" \(r-[0-9a-f]+\): ambiente: VPN caída\./);
+  assert.match(texto(v), /No cuenta para el freno/);
+  // Con el veredicto de ambiente ya no frena.
+  assert.equal((await qach(dir, ['run', 'transferencia', '--target', 'bs', '--dry-run'])).codigo, EXIT.OK);
+  assert.match(texto(await qach(dir, ['report'])), /✖ Transferencia exitosa .* · veredicto: ambiente: VPN caída/);
+
+  // Todas las fallas de la versión, en todos los lotes.
+  const porVersion = await qach(dir, ['report', '--app', '1.0.0']);
+  assert.equal(porVersion.codigo, EXIT.OK, texto(porVersion));
+  assert.match(texto(porVersion), /App 1\.0\.0 · 2 corridas en 2 lotes .* · 1 feature · 1 escenarios · 2 fallas en 1 escenario/);
+  assert.match(texto(porVersion), /✖ ambiente: VPN caída \(1\):\n {3}Transferencia exitosa · falló 2 de 2 · última: r-/);
+  assert.equal((await qach(dir, ['report', '--app', '9.9.9'])).codigo, EXIT.FALLA);
+
+  // El texto de Jira toma el veredicto.
+  await qach(dir, ['jira', 'ABC-102']);
+  assert.match(fs.readFileSync(path.join(dir, '.qach/jira/ABC-102.md'), 'utf8'), /Fallas: Ambiente: VPN caída \(1\): ABC-1101/);
+
+  // Bug: links, capturas copiadas a una carpeta y espacio para pegar; el modelo no ve las imágenes.
+  const sinSesion = await qach(dir, ['bug', 'last']);
+  assert.match(texto(sinSesion), /- Sesión del escenario: \(link de la sesión en BrowserStack\)/);
+  assert.match(texto(sinSesion), /Falta el link de la sesión/);
+  const b = await qach(dir, ['bug', 'last', '--session', 'https://app-automate.browserstack.com/builds/b1/sessions/s1']);
+  assert.equal(b.codigo, EXIT.OK, texto(b));
+  assert.match(texto(b), /- Build: https:\/\/automate\.browserstack\.com\/dashboard\/v2\/builds\/abc123def/);
+  assert.match(texto(b), /- Sesión del escenario: https:\/\/app-automate\.browserstack\.com\/builds\/b1\/sessions\/s1/);
+  assert.match(texto(b), /- 📎 Pegá acá la captura o el video/);
+  assert.match(texto(b), /\| Versión de app \| 1\.0\.0 \|/);
+  assert.match(texto(b), /con la app 1\.0\.0: falló 2 de 2 corridas/);
+  const carpeta = /Capturas para adjuntar \(1, las últimas del escenario\): (\S+)\//.exec(texto(b))?.[1];
+  assert.ok(carpeta, texto(b));
+  assert.deepEqual(fs.readdirSync(path.join(dir, carpeta)), ['1.png']);
+  assert.doesNotMatch(texto(b), /\.png/);
+  assert.equal(gitStatus(dir), '');
+});
+
 test('cancelación: solo la corrida pedida, y la evidencia de otras queda intacta', async () => {
   const { dir, marcas } = await preparar();
   await planYLanzar(dir, 'transferencia', 'local', envBase({ FALSO_MS: '50', FALSO_MARCAS: marcas }));

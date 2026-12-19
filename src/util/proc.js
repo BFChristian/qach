@@ -108,3 +108,17 @@ export function existeComando(cmd) {
   const r = ejecutarSync(process.platform === 'win32' ? 'where' : 'which', [cmd]);
   return r.codigo === 0;
 }
+
+// Abre una carpeta o un archivo con la app del sistema (Finder, Explorador…). No espera ni falla si no puede.
+export function abrirEnSistema(ruta, env = process.env) {
+  if (env.QACH_NO_ABRIR) return false;
+  const [cmd, args] = process.platform === 'darwin' ? ['open', [ruta]] : process.platform === 'win32' ? ['explorer', [ruta]] : ['xdg-open', [ruta]];
+  try {
+    const p = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true });
+    p.on('error', () => {});
+    p.unref();
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -1,12 +1,20 @@
 import path from 'node:path';
 import { contextoRepo } from '../config.js';
 import { loteActual, leerLote, corridasDeLote, rutaCorrida, rutaLote, guardarLote } from '../lote.js';
-import { lineasReporte, generarAllure } from '../reporte.js';
+import { lineasReporte, generarAllure, lineasPorVersion } from '../reporte.js';
+import { catalogoVersiones } from '../entorno.js';
 import { rel } from '../util/fs.js';
 import { EXIT } from '../salida.js';
 
 export default async function report(ctx) {
   const repo = contextoRepo(ctx.cwd);
+  if (ctx.flags.app !== undefined) {
+    if (typeof ctx.flags.app !== 'string') return { codigo: EXIT.USO, lineas: ['Uso: qach report --app <versión>'] };
+    const lineas = lineasPorVersion(repo, ctx.flags.app);
+    if (lineas) return { codigo: EXIT.OK, lineas };
+    const conocidas = Object.keys(catalogoVersiones(repo));
+    return { codigo: EXIT.FALLA, lineas: [`No hay corridas con la app ${ctx.flags.app}.${conocidas.length ? ` Versiones conocidas: ${conocidas.join(', ')}.` : ''}`] };
+  }
   const lote = ctx.args[0] ? leerLote(repo, ctx.args[0]) : loteActual(repo);
   if (!lote) return { codigo: EXIT.FALLA, lineas: ['No hay lotes todavía.'] };
   const lineas = [];

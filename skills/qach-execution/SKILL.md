@@ -17,8 +17,18 @@ If they ask for another one while the first is running, follow the same protocol
 ## Status and results
 - "How is it going?": a single `{{QACH}} status`, and answer with what it says.
 - When it ends: `{{QACH}} report`, and relay it whole, not only the counts: per run the result, version, device, duration and build link; the retry line (a whole-file retry or what passed only on retry, and why it failed before); each failure with its step and cause; the Allure path. Leave out the test users' line unless asked.
-- With BrowserStack tools in the session (MCP): for each failed scenario, or one that passed only on retry, `listSessions` with the build id of the link and give the link of its session (match by scenario name).
-- If there are failures: offer a diagnosis (qach-runner) or a bug (qach-jira).
+- What happened to an app version across batches: `{{QACH}} report --app <version>` (failures grouped by cause or verdict, how many times each scenario failed, and what passed only on retry).
+
+## After the run: one question per step
+Never chain these steps on your own: each one waits for the user's yes.
+1. **Failures, or something passed only on retry**: "¿Las analizo?". With the yes, delegate to qach-runner with the run ids. It returns, per failure, the cause, the evidence, the session link (if it has BrowserStack) and a suggested verdict.
+2. **With the diagnosis in view**, per failure:
+   - points to the app → "¿Armo el bug?";
+   - environment, data or intermittent → offer to relaunch (new dry-run) and to record the verdict;
+   - the test → offer the fix (the new-test flow or the implementer).
+
+   The verdict is the user's: with their OK, `{{QACH}} verdict <run> "<scenario>" <app|test|env|data|flaky> "<short note>"`. It shows in the report and in the Jira text; env, data and flaky stop counting for the repeated-failure brake.
+3. **Bug**: delegate to qach-jira with the run, the scenario, the session link and the diagnosis. Show the draft whole and ask "¿Lo creo en Jira?". After creating it, give the issue link and the folder with the screenshots to drag into it: the MCP can't attach files.
 - If the batch has an associated issue, the Jira text is regenerated on its own; `{{QACH}} jira <KEY> --show` shows it.
 - Runs made outside qach: `{{QACH}} import --results <folder> --since <HH:MM> [--jira KEY]`.
 

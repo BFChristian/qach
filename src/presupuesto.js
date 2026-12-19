@@ -24,6 +24,7 @@ export function chequearPresupuesto(repo, { features, target, forzar = false }) 
     if (ultimas.every((h) => JSON.stringify(h.firmas) === firma)) {
       throw new QachError(EXIT.PRESUPUESTO, `FRENO: ${f} falló ${n} veces seguidas en ${target} con la misma falla (${ultimas.at(-1).causas?.join('; ') || 'misma firma'}).`, [
         'No vuelvas a correr: diagnosticá primero (qach logs --failed, qach-runner).',
+        'Si la falla es de ambiente, de datos o intermitente, con el OK del usuario: qach verdict <run> "<escenario>" env|data|flaky (deja de contar para el freno).',
         'Solo si el usuario lo pide explícitamente: agregar --force.',
       ]);
     }

@@ -187,6 +187,35 @@ test('setup sin MCP de Jira: qach-jira trabaja con markdown y portapapeles', asy
   assert.doesNotMatch(t, /is not on the PATH/);
 });
 
+test('setup con el MCP de BrowserStack: qach-runner solo con listSessions; sin él, el link del build', async () => {
+  const home = homeTemporal();
+  const vscode = path.join(home, 'vscode');
+  fs.mkdirSync(vscode, { recursive: true });
+  fs.writeFileSync(path.join(vscode, 'mcp.json'), JSON.stringify({ servers: { browserstack: { command: 'npx', args: ['@browserstack/mcp-server'] } } }));
+  const dir = repoTemporal('generico');
+  fs.writeFileSync(path.join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { bstack: { command: 'npx', args: ['@browserstack/mcp-server'] } } }));
+  const env = { QACH_HOME: home, QACH_VSCODE_USER: vscode, QACH_CMD: 'qach' };
+  const r = await qach(dir, ['setup', '--claude'], { env });
+  assert.equal(r.codigo, EXIT.OK, texto(r));
+  assert.match(texto(r), /BrowserStack: MCP "browserstack" detectado → qach-runner trae el link de la sesión/);
+  const copilot = leer(home, '.copilot/agents/qach-runner.agent.md');
+  assert.match(copilot, /tools: \['read', 'execute', 'browserstack\/listSessions'\]/);
+  assert.match(copilot, /BrowserStack through MCP \(`browserstack`\): only `listSessions`/);
+  const claude = leer(home, '.claude/agents/qach-runner.md');
+  assert.match(claude, /\ntools: Read, Bash, Skill, mcp__bstack__listSessions\n/);
+  assert.equal(JSON.parse(leer(home, '.config/qach/instalado.json')).mcpBsClaude, 'bstack');
+
+  // Sin MCP: Copilot da el link del build; Claude Code puede usar un conector, sin editar archivos.
+  const home2 = homeTemporal();
+  const env2 = { QACH_HOME: home2, QACH_VSCODE_USER: path.join(home2, 'nada'), QACH_CMD: 'qach' };
+  const r2 = await qach(repoTemporal('generico'), ['setup', '--claude'], { env: env2 });
+  assert.doesNotMatch(texto(r2), /BrowserStack/);
+  assert.match(leer(home2, '.copilot/agents/qach-runner.agent.md'), /tools: \['read', 'execute'\][\s\S]*No BrowserStack MCP: the build link only/);
+  const claude2 = leer(home2, '.claude/agents/qach-runner.md');
+  assert.match(claude2, /\ndisallowedTools: Edit, Write, NotebookEdit\n/);
+  assert.match(claude2, /If the session has BrowserStack tools from a connector/);
+});
+
 test('setup sin qach en el PATH: una sola nota por agente con el comando real', async () => {
   const home = homeTemporal();
   const env = { QACH_HOME: home, QACH_VSCODE_USER: path.join(home, 'nada'), QACH_CMD: 'node "/kit/bin/qach.js"' };

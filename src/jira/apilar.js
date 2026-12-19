@@ -5,6 +5,11 @@ import { parsearFeature, variantes, regexNombreOutline } from '../gherkin.js';
 import { esFalla } from '../allure.js';
 import { renderizar, nombreCompacto } from './render.js';
 import { generarAllure } from '../reporte.js';
+import { nombreDeValor } from '../entorno.js';
+import { leerVeredictos } from '../veredictos.js';
+
+// Pasó, pero no en el primer intento. Con el reintento del archivo entero, los que pasaron las dos veces no cuentan.
+const recuperado = (r) => !esFalla(r.estado) && r.intentos.some((i) => i !== 'passed');
 
 export const rutaDatos = (repo, key) => path.join(repo.rutas.jira, `${key}.json`);
 export const rutaTexto = (repo, key) => path.join(repo.rutas.jira, `${key}.md`);
@@ -48,8 +53,8 @@ export function casosDeFeature(repo, rutaFeature, resumen) {
       valores: propios.map((p) => p.v.valores),
       resultado: fallidos.length ? 'falla' : 'ok',
       intentos: Math.max(...propios.map((p) => p.r.intentos.length)),
-      conReintento: propios.filter((p) => p.r.intentos.length > 1).map((p) => (esc.tipo === 'outline' ? etiquetaVariante(esc.nombre, p.v.valores) : '')),
-      fallidos: fallidos.map((p) => ({ variante: esc.tipo === 'outline' ? etiquetaVariante(esc.nombre, p.v.valores) : '', causa: p.r.causa, mensaje: p.r.mensaje })),
+      conReintento: propios.filter((p) => recuperado(p.r)).map((p) => (esc.tipo === 'outline' ? etiquetaVariante(esc.nombre, p.v.valores) : '')),
+      fallidos: fallidos.map((p) => ({ nombre: p.r.nombre, variante: esc.tipo === 'outline' ? etiquetaVariante(esc.nombre, p.v.valores) : '', causa: p.r.causa, mensaje: p.r.mensaje })),
       usuarios: propios.filter((p) => p.r.usuario).map((p) => ({ variante: esc.tipo === 'outline' ? etiquetaVariante(esc.nombre, p.v.valores) : '', texto: p.r.usuario })),
     });
   }
@@ -63,8 +68,8 @@ export function casosDeFeature(repo, rutaFeature, resumen) {
       valores: [],
       resultado: esFalla(r.estado) ? 'falla' : 'ok',
       intentos: r.intentos.length,
-      conReintento: r.intentos.length > 1 ? [''] : [],
-      fallidos: esFalla(r.estado) ? [{ variante: '', causa: r.causa, mensaje: r.mensaje }] : [],
+      conReintento: recuperado(r) ? [''] : [],
+      fallidos: esFalla(r.estado) ? [{ nombre: r.nombre, variante: '', causa: r.causa, mensaje: r.mensaje }] : [],
       usuarios: r.usuario ? [{ variante: '', texto: r.usuario }] : [],
     });
   }
@@ -89,7 +94,7 @@ export function apilarResumen(repo, key, resumen, extra = {}) {
     ruta: resumen.feature,
     nombre: feature.nombre || path.basename(resumen.feature),
     keyFeature: claveDe(feature.tags, repo.config.jira.patronKey),
-    app: resumen.app,
+    app: resumen.appNombre ?? nombreDeValor(repo, resumen.app) ?? resumen.app,
     target: resumen.target,
     fecha,
     builds: resumen.buildUrl ? [resumen.buildUrl] : extra.build ? [extra.build] : [],
@@ -107,10 +112,19 @@ export function apilarResumen(repo, key, resumen, extra = {}) {
   return datos;
 }
 
+// Veredictos de la última corrida de cada feature, por "run|escenario".
+export function veredictosDe(repo, datos) {
+  const veredictos = {};
+  for (const f of Object.values(datos.features)) {
+    for (const [nombre, v] of Object.entries(leerVeredictos(repo, f.lote, f.run))) veredictos[`${f.run}|${nombre}`] = v;
+  }
+  return veredictos;
+}
+
 export function regenerarTexto(repo, key) {
   const datos = leerDatos(repo, key);
   const titulos = leerJson(repo.rutas.titulos, {});
-  const { texto, titulosUsados } = renderizar(datos, { titulos, ambiente: repo.config.jira.ambiente });
+  const { texto, titulosUsados } = renderizar(datos, { titulos, ambiente: repo.config.jira.ambiente, veredictos: veredictosDe(repo, datos) });
   // Guardamos todos los títulos con que se publicó cada feature: la fusión los reconoce aunque cambie la traducción.
   for (const [ruta, titulo] of Object.entries(titulosUsados)) {
     const f = datos.features[ruta];

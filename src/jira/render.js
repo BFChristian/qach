@@ -1,5 +1,8 @@
 // Formato del texto para Jira: tabla de features arriba y una sección por feature.
 import { fechaCorta, diaMes, horaCorta } from '../util/texto.js';
+import { textoVeredicto } from '../veredictos.js';
+
+const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export const ENCABEZADO_TABLA = '| Feature | Resultado | App | Fecha | Build |';
 export const PREFIJOS_SECCION = ['Resultado:', '|', 'Fallas:', 'Evidencia:', 'Usuarios:'];
@@ -53,7 +56,7 @@ function celdaResultado(c) {
 
 const escaparCelda = (t) => String(t ?? '').replace(/\|/g, '\\|');
 
-export function renderSeccion(f, { titulos = {}, ambiente = '' } = {}) {
+export function renderSeccion(f, { titulos = {}, ambiente = '', veredictos = {} } = {}) {
   const { total, ok, reintentos } = conteo(f);
   const titulo = tituloFeature(f, titulos);
   const encabezado = [`### ${titulo}`, f.app ? `App ${f.app}` : null, ambiente || null, fechaCorta(new Date(f.fecha))].filter(Boolean).join(' · ');
@@ -65,7 +68,8 @@ export function renderSeccion(f, { titulos = {}, ambiente = '' } = {}) {
   const porCausa = new Map();
   for (const c of f.casos) {
     for (const x of c.fallidos) {
-      const k = x.causa ?? 'Causa desconocida';
+      const v = veredictos[`${f.run}|${x.nombre ?? c.escenario}`];
+      const k = v ? mayuscula(textoVeredicto(v)) : x.causa ?? 'Causa desconocida';
       if (!porCausa.has(k)) porCausa.set(k, []);
       porCausa.get(k).push(`${c.caso ?? traducir(titulos, c.escenario)}${x.variante ? ` (${x.variante})` : ''}`);
     }

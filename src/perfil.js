@@ -55,8 +55,11 @@ function carpetasVscode(env) {
 }
 
 // Busca un servidor MCP de Atlassian/Jira en el mcp.json de usuario o del workspace (solo lectura).
-export function detectarMcpJira(env, cwd) {
-  const forzado = env.QACH_MCP_JIRA;
+export const detectarMcpJira = (env, cwd) => detectarMcpVscode(env, cwd, servidorAtlassian, env.QACH_MCP_JIRA);
+// El de BrowserStack: qach-runner lo usa solo para el link de la sesión de cada falla.
+export const detectarMcpBs = (env, cwd) => detectarMcpVscode(env, cwd, servidorBs, env.QACH_MCP_BS);
+
+function detectarMcpVscode(env, cwd, buscar, forzado) {
   if (forzado === 'no') return null;
   if (forzado) return { servidor: forzado, origen: 'forzado' };
   const candidatos = [];
@@ -69,14 +72,15 @@ export function detectarMcpJira(env, cwd) {
     if (!existe(archivo)) continue;
     const json = leerJsonc(archivo, {});
     const servidores = clave === 'mcp' ? json?.mcp?.servers : json?.servers;
-    const servidor = servidorAtlassian(servidores);
+    const servidor = buscar(servidores);
     if (servidor) return { servidor, origen: archivo };
   }
   return null;
 }
 
-const servidorAtlassian = (servidores) =>
-  Object.entries(servidores ?? {}).find(([nombre, def]) => /atlassian|jira/i.test(nombre) || /atlassian|jira/i.test(JSON.stringify(def ?? {})))?.[0] ?? null;
+const servidorPor = (re) => (servidores) => Object.entries(servidores ?? {}).find(([nombre, def]) => re.test(nombre) || re.test(JSON.stringify(def ?? {})))?.[0] ?? null;
+const servidorAtlassian = servidorPor(/atlassian|jira/i);
+const servidorBs = servidorPor(/browserstack/i);
 
 function rutaComparable(p) {
   let r;
@@ -92,8 +96,10 @@ function rutaComparable(p) {
 // Lo mismo en la config de Claude Code (solo lectura): ~/.claude.json, con el alcance local del proyecto
 // (projects["<ruta>"].mcpServers) y el de usuario (mcpServers), y el .mcp.json del proyecto.
 // Los conectores de claude.ai no figuran en ningún archivo: no se pueden detectar.
-export function detectarMcpJiraClaude(env, cwd) {
-  const forzado = env.QACH_MCP_JIRA;
+export const detectarMcpJiraClaude = (env, cwd) => detectarMcpClaude(env, cwd, servidorAtlassian, env.QACH_MCP_JIRA);
+export const detectarMcpBsClaude = (env, cwd) => detectarMcpClaude(env, cwd, servidorBs, env.QACH_MCP_BS);
+
+function detectarMcpClaude(env, cwd, buscar, forzado) {
   if (forzado === 'no') return null;
   if (forzado) return { servidor: forzado, origen: 'forzado' };
   const archivo = rutasPerfil(env).claudeJson;
@@ -106,7 +112,7 @@ export function detectarMcpJiraClaude(env, cwd) {
     [global.mcpServers, archivo],
   ];
   for (const [servidores, origen] of fuentes) {
-    const servidor = servidorAtlassian(servidores);
+    const servidor = buscar(servidores);
     if (servidor) return { servidor, origen };
   }
   return null;
@@ -131,6 +137,8 @@ export const TOOLS_JIRA = [
   'getJiraProjectIssueTypesMetadata',
   'getVisibleJiraProjects',
 ];
+// BrowserStack: solo listar las sesiones de un build, para dar el link de la sesión de cada falla.
+export const TOOLS_BS = ['listSessions'];
 export const TOOLS_ANALIZAR = [
   'getAccessibleAtlassianResources',
   'getJiraIssue',

@@ -49,7 +49,9 @@ Elegí **qach** en el selector de agentes del chat y pedí:
 | Pedido | Qué pasa |
 |---|---|
 | "¿Qué hay en este repo?" | Primera lectura con un modelo barato; queda en `.qach/conocimiento.md` y se reutiliza. |
-| "Ejecutá alta de cliente" | Busca el feature, pregunta Local o BrowserStack y la versión de app, muestra el comando exacto y **espera tu sí**. Corre en segundo plano y te avisa con una notificación. |
+| "Ejecutá alta de cliente" | Busca el feature y te hace **una sola pregunta**: cuántos escenarios, con qué versión de app (la activa en tu `.env`) y si va en local o BrowserStack. Tu respuesta lo lanza. Corre en segundo plano y te avisa con una notificación; al terminar, el reporte completo. |
+| (después de una corrida con fallas) | Un paso por vez y siempre preguntando: "¿Las analizo?" → diagnóstico con el link de la sesión de cada falla → "¿Armo el bug?" o el veredicto (ambiente, datos, flaky, test) → "¿Lo creo en Jira?". |
+| "¿Cómo le fue a la 1.2.0?" | `qach report --app 1.2.0`: las fallas de esa versión en todos los lotes, agrupadas por causa. |
 | "¿Cómo va?" | Un solo `qach status`. |
 | "¿De qué se trata ABC-123?" | Lee la historia y su documentación en Confluence, te la explica, guarda el análisis y sugiere casos con la semántica de tu equipo. |
 | "Automatizá ABC-123" | Primero verifica que la historia tenga test set y test cases; si no, los arma con vos y los crea en Jira con tu sí. Después: historia de automatización, cobertura, diseño, implementación y revisión. |
@@ -57,7 +59,7 @@ Elegí **qach** en el selector de agentes del chat y pedí:
 | "Arranca la regresión" | Trae las historias del tablero, suma el núcleo de regresión, recorta por capacidad, arma el test plan con la etiqueta de versión, lo crea y linkea con tu sí, y te deja el checklist de Xray. |
 | "qach upgrade" | Junta lo que le fuiste corrigiendo y genera el documento para actualizar el kit. |
 | "Auditá el repo desde 2026-11-01" | Escaneo determinístico más una revisión por muestreo, con informe por severidad. |
-| "Armá el bug de la última corrida" | Borrador con pasos, esperado, actual y evidencia; se crea en Jira solo con tu sí. |
+| "Armá el bug de la última corrida" | Borrador con pasos, esperado, actual y evidencia (links del build y de la sesión, y un espacio para pegar la captura); las capturas quedan en una carpeta para arrastrarlas al issue. Se crea en Jira solo con tu sí. |
 | "Texto de Jira para ABC-101" | Evidencia apilada por issue, lista para pegar o para escribir por MCP con tu sí. |
 
 ### Agentes y modelos
@@ -92,7 +94,16 @@ Para un problema difícil, elegí un modelo fuerte en el selector solo para ese 
 - **Evidencia propia por corrida:** cada una tiene su carpeta de Allure y de logs, puestas con una conf envoltorio temporal que importa la tuya sin modificarla. El nombre del build en BrowserStack es el que arma tu conf: qach no lo cambia ni le agrega la app ni ids internos (`bs://…`), que quedan como metadata de la corrida.
 - **Anti-loop:** sin polling. Los logs se filtran a 80 líneas como máximo, y las capturas requieren permiso (3 por lote como máximo). Si la misma falla se repite 2 veces, el CLI frena con salida 4.
 - **Ceremonia previa** (opcional): chequeos configurables, como VPN o ambiente, antes de lanzar. Si fallan, sale con código 3 y no corre nada.
-- **Reporte del lote:** por corrida, versión, dispositivo, duración y link del build de BrowserStack; los reintentos explicados (si se reintentó el archivo entero, una línea; si algo pasó recién al reintentar, por qué falló antes); la causa de cada falla (con una tabla configurable, sin LLM); usuarios de los escenarios OK (con un hook del repo) y Allure combinado en un solo archivo.
+- **Reporte del lote:** por corrida, versión, dispositivo, duración y link del build de BrowserStack; los reintentos explicados (si se reintentó el archivo entero, una línea; si algo pasó recién al reintentar, por qué falló antes); la causa de cada falla (con una tabla configurable, sin LLM); usuarios de los escenarios OK (con un hook del repo) y Allure combinado en un solo archivo. El link de la sesión de cada falla lo trae `qach-runner` con el MCP de BrowserStack, si lo tenés (`qach setup` lo detecta y le da solo `listSessions`).
+- **Veredicto:** `qach verdict <run> "<escenario>" env "VPN caída"` marca una falla como `app`, `test`, `env`, `data` o `flaky`, con tu OK. Sale en el reporte y en el texto de Jira; las de ambiente, datos y flaky dejan de contar para el freno.
+- **Fallas por versión:** `qach report --app 1.2.0` junta todos los lotes de esa versión: cuántas veces falló cada escenario, la causa (o el veredicto) y lo que pasó recién al reintentar.
+
+## Bugs
+`qach bug <run> [--scenario "<texto>"] [--session <url>]` arma el borrador con la plantilla del equipo. La evidencia no pasa por el modelo (una captura de celular cuesta unos 3.400 tokens y el MCP de Atlassian no adjunta archivos):
+- links del build, de la sesión del escenario y el Allure para adjuntar;
+- las últimas capturas del escenario, copiadas a una carpeta junto al borrador (`--open` te la abre para arrastrarlas al issue);
+- la línea "📎 Pegá acá la captura o el video" en la descripción;
+- la frecuencia, también entre corridas con la misma versión.
 
 ## Jira
 `qach jira ABC-101` asocia el lote al issue. Desde ese momento, cada corrida regenera `.qach/jira/ABC-101.md`, que contiene:
@@ -143,7 +154,7 @@ Al arrancar el sprint ("arranca la regresión"):
 | `status` · `map` · `knowledge` | Estado, mapa del repo y conocimiento |
 | `find` · `coverage` | Buscar features y cobertura existente por paso |
 | `run --dry-run` · `run --plan` · `cancel` | Corridas |
-| `report` · `logs` · `screenshots` · `import` | Resultados |
+| `report [--app <versión>]` · `logs` · `screenshots` · `verdict` · `import` | Resultados y veredictos |
 | `validate --changed` · `audit [--since]` | Calidad del código de tests |
 | `jira` · `bug` · `titles` | Textos para Jira |
 | `analysis` · `cases` · `template` | Historias, test sets y test cases, plantillas del equipo |

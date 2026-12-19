@@ -55,11 +55,11 @@ export async function supervisar(repo, loteId, { env = process.env } = {}) {
       guardarCorrida(repo, r);
       if (r.wrapper) borrar(path.join(repo.raiz, r.wrapper));
       if (r.estado !== 'cancelado') {
-        registrarHistorial(repo, { feature: r.feature, target: r.target, fin: r.fin, estado: r.estado, firmas: resumen.firmas, causas: resumen.causas });
+        registrarHistorial(repo, { run: r.id, feature: r.feature, target: r.target, fin: r.fin, estado: r.estado, firmas: resumen.firmas, causas: resumen.causas });
       }
       const marca = { ok: '✅', falla: '❌', cancelado: '⏹', error: '⚠️' }[r.estado] ?? '';
-      const detalle = resumen.total ? `${resumen.ok}/${resumen.total} OK${resumen.conReintento ? ` (${resumen.conReintento} con reintento)` : ''}` : `código ${codigo ?? senal}`;
-      notificar(`qach ${marca} ${path.basename(r.feature)}`, `${detalle} · ${r.target}${r.app ? ` · app ${r.app}` : ''}`, env);
+      const detalle = resumen.total ? `${resumen.ok}/${resumen.total} OK${resumen.conReintento ? ` (${resumen.conReintento} pasó al reintentar)` : ''}` : `código ${codigo ?? senal}`;
+      notificar(`qach ${marca} ${path.basename(r.feature)}`, `${detalle} · ${r.target}${r.app ? ` · app ${r.appNombre ?? r.app}` : ''}`, env);
       const lote = leerLote(repo, loteId);
       if (lote?.jira && r.estado !== 'cancelado') {
         try {

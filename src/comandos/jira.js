@@ -7,7 +7,7 @@
 import path from 'node:path';
 import { contextoRepo } from '../config.js';
 import { loteActual, corridasDeLote, rutaCorrida, conLock, leerLote, guardarLote } from '../lote.js';
-import { apilarResumen, regenerarTexto, leerDatos, rutaDatos, rutaTexto, generarAllureIssue } from '../jira/apilar.js';
+import { apilarResumen, regenerarTexto, leerDatos, rutaDatos, rutaTexto, generarAllureIssue, veredictosDe } from '../jira/apilar.js';
 import { renderizar } from '../jira/render.js';
 import { fusionar } from '../jira/fusionar.js';
 import { leerJson, escribirJson, escribirTexto, leerTexto, existe, rel } from '../util/fs.js';
@@ -104,7 +104,7 @@ export default async function jira(ctx) {
     const existente = ctx.flags.merge === '-' || ctx.flags.merge === true ? await ctx.stdin() : leerTexto(path.resolve(ctx.cwd, ctx.flags.merge), null);
     if (existente == null) throw errorUso(`No pude leer ${ctx.flags.merge}.`);
     const titulos = leerJson(repo.rutas.titulos, {});
-    const render = renderizar(datos, { titulos, ambiente: repo.config.jira.ambiente });
+    const render = renderizar(datos, { titulos, ambiente: repo.config.jira.ambiente, veredictos: veredictosDe(repo, datos) });
     const desde = datos.ultimaAplicacion ? Date.parse(datos.ultimaAplicacion) : 0;
     const actualizadas = Object.values(datos.features)
       .filter((f) => Date.parse(f.fecha) > desde)
@@ -134,7 +134,7 @@ export default async function jira(ctx) {
     const rutas = new Set(nuevas.length ? nuevas : Object.keys(datos.features));
     const parcial = { ...datos, orden: datos.orden.filter((r) => rutas.has(r)), features: Object.fromEntries(Object.entries(datos.features).filter(([r]) => rutas.has(r))) };
     const ahora = ctx.ahora();
-    const cuerpo = renderizar(parcial, { titulos: leerJson(repo.rutas.titulos, {}), ambiente: repo.config.jira.ambiente }).texto;
+    const cuerpo = renderizar(parcial, { titulos: leerJson(repo.rutas.titulos, {}), ambiente: repo.config.jira.ambiente, veredictos: veredictosDe(repo, parcial) }).texto;
     const comentario = `**Evidencia de ejecución** · ${fechaCorta(ahora)} ${horaCorta(ahora)}\n\n${cuerpo}`;
     const destino = path.join(repo.rutas.jira, `${key}.comentario.md`);
     escribirTexto(destino, comentario);

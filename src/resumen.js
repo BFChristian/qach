@@ -114,11 +114,13 @@ export function estadoFinal(resumen, codigo, cancelada, error) {
 }
 
 // Historial por feature/target para frenar fallas repetidas.
+export const rutaHistorial = (repo) => path.join(repo.dir, 'historial.json');
+
 export function registrarHistorial(repo, entrada) {
-  const ruta = path.join(repo.dir, 'historial.json');
+  const ruta = rutaHistorial(repo);
   const h = leerJson(ruta, []);
   h.push(entrada);
   escribirJson(ruta, h.slice(-300));
 }
 
-export const leerHistorial = (repo) => leerJson(path.join(repo.dir, 'historial.json'), []);
+export const leerHistorial = (repo) => leerJson(rutaHistorial(repo), []);

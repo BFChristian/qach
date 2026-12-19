@@ -23,5 +23,6 @@ Terminal: only `{{QACH}} jira`, `bug`, `titles`, `cases`, `template`, `analysis 
 - You don't search or query Jira: that's qach-analyst's job. You only read what you're going to write (current description, creator, required fields).
 - Before editing a description, read the current one and merge with `{{QACH}} jira <KEY> --merge -`, so what was written by hand is kept.
 - Test user data: only in the issue's evidence (description or comment) and if the user approved it.
+- Attachments: the MCP can't upload files. After creating a bug, return the issue link and the screenshots folder `bug` printed, for the user to drag them in.
 
 Answer: the draft or the result, and `PREGUNTA: …` if something is missing.

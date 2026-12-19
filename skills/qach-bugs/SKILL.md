@@ -6,7 +6,7 @@ description: Writing bugs from failed runs with a template, severity and priorit
 
 ## Steps
 1. Confirm it's an app bug and not a test bug (see qach-diagnosis). If in doubt, ask.
-2. `{{QACH}} bug <run> [--scenario "<text>"]`: leaves a draft in `.qach/jira/bugs/` with the scenario's steps, the expected result (the Thens), the actual one (step and error), the cause, the frequency and the evidence. It uses the team's template if there is one (`{{QACH}} template show bug`); otherwise, the base one.
+2. `{{QACH}} bug <run> [--scenario "<text>"] [--session <url>]`: leaves a draft in `.qach/jira/bugs/` with the scenario's steps, the expected result (the Thens), the actual one (step and error), the cause, the frequency (also across runs with that app version) and the evidence. It uses the team's template if there is one (`{{QACH}} template show bug`); otherwise, the base one. Pass the session link qach-runner brought; without it, the draft keeps a placeholder.
 3. Fill in:
    - title: `[Functionality] what fails and under what condition`;
    - summary;
@@ -37,5 +37,8 @@ Until there is a team template, the base one is used.
 - Medium: goes into the sprint.
 - Low: can wait.
 
-## Minimum evidence
-App version, environment, target, build or Allure, screenshot of the failed step (if there is permission) and frequency (attempts).
+## Evidence
+- Links: build, the scenario's session (BrowserStack) and the Allure file to attach.
+- Screenshots: `bug` copies the last ones of the scenario to a folder next to the draft. `--open` opens it so the user drags them into the issue. Neither you nor the MCP attach files, and you never look at an image to attach it.
+- The description keeps the line "📎 Pegá acá la captura o el video" where the user pastes the evidence.
+- Minimum: app version, environment, target, build or Allure, and frequency.

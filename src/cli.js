@@ -8,7 +8,7 @@ export const KIT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 const BOOLEANOS = new Set([
   'dry-run', 'all', 'failed', 'copy', 'show', 'json', 'changed', 'claude', 'remove', 'si',
   'batch', 'help', 'h', 'detectar', 'force', 'last', 'allure', 'pendientes', 'local-repo', 'resume', 'criteria', 'applied',
-  'comment',
+  'comment', 'open',
 ]);
 
 // Nombres de antes (en español): siguen andando un tiempo, pero agentes, skills y ayuda usan los nuevos.
@@ -84,14 +84,15 @@ const COMANDOS = {
   coverage: ['./comandos/coverage.js', 'Busca cobertura existente para pasos dados'],
   run: ['./comandos/run.js', 'Prepara (--dry-run: un plan por target, o --target) o lanza (--plan <id>) una corrida · --app --env --scenario --row --tags'],
   cancel: ['./comandos/cancel.js', 'Cancela una corrida o el lote (solo procesos de qach)'],
-  report: ['./comandos/report.js', 'Reporte del lote: escenarios, reintentos, causas y usuarios'],
+  report: ['./comandos/report.js', 'Reporte del lote: escenarios, reintentos, causas y usuarios · --app <versión>: fallas de esa versión en todos los lotes'],
   logs: ['./comandos/logs.js', 'Logs filtrados de una corrida (--failed | --grep <regex>), máx. 80 líneas'],
   screenshots: ['./comandos/screenshots.js', 'Rutas de capturas de una corrida (máx. 3 por lote)'],
   import: ['./comandos/import.js', 'Suma resultados de corridas hechas por fuera (--results <dir> --since <hora>)'],
   validate: ['./comandos/validate.js', 'Valida los cambios de tests (--changed) contra las normas'],
   audit: ['./comandos/audit.js', 'Audita el repo completo o desde una fecha/commit (--since)'],
   jira: ['./comandos/jira.js', 'Texto para Jira apilado por issue (--merge <archivo|->, --copy, --show)'],
-  bug: ['./comandos/bug.js', 'Borrador de bug a partir de una corrida fallida'],
+  verdict: ['./comandos/verdict.js', 'Veredicto de una falla (app | test | env | data | flaky): reporte, Jira y freno'],
+  bug: ['./comandos/bug.js', 'Borrador de bug con evidencia: links, capturas en una carpeta y espacio para pegar (--session, --open)'],
   titles: ['./comandos/titles.js', 'Títulos en español: pending | set | list'],
   analysis: ['./comandos/analysis.js', 'Análisis guardado de una historia: save <KEY> (stdin) | show <KEY> | list'],
   cases: ['./comandos/cases.js', 'Test sets y test cases: names | validate | register <KEY> | verify <KEY> | list'],
