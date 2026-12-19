@@ -15,9 +15,9 @@ export default async function bug(ctx) {
   const resumen = leerJson(path.join(rutaCorrida(repo, r.lote, r.id), 'resumen.json'));
   const fallidos = (resumen?.escenarios ?? []).filter((e) => e.estado === 'failed' || e.estado === 'broken');
   if (!fallidos.length) return { codigo: EXIT.FALLA, lineas: [`La corrida ${r.id} no tiene escenarios fallidos.`] };
-  const filtro = typeof ctx.flags.escenario === 'string' ? normalizar(ctx.flags.escenario) : null;
+  const filtro = typeof ctx.flags.scenario === 'string' ? normalizar(ctx.flags.scenario) : null;
   const esc = filtro ? fallidos.find((e) => normalizar(e.nombre).includes(filtro)) : fallidos[0];
-  if (!esc) return { codigo: EXIT.FALLA, lineas: [`Ningún escenario fallido coincide con "${ctx.flags.escenario}". Fallidos: ${fallidos.map((e) => e.nombre).join(' · ')}`] };
+  if (!esc) return { codigo: EXIT.FALLA, lineas: [`Ningún escenario fallido coincide con "${ctx.flags.scenario}". Fallidos: ${fallidos.map((e) => e.nombre).join(' · ')}`] };
 
   const feature = parsearFeature(leerTexto(path.join(repo.raiz, r.feature.split(/:(?=\d+$)/)[0]), ''), r.feature);
   let pasos = [];

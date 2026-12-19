@@ -62,7 +62,7 @@ export default async function doctor(ctx) {
         });
       const lote = loteActual(repo);
       const activas = lote ? corridasDeLote(repo, lote.id).filter((r) => ACTIVOS.has(r.estado)) : [];
-      if (activas.length && !supervisorVivo(lote)) errores.push(`Lote ${lote.id} con ${activas.length} corridas activas y sin supervisor → qach run --reanudar`);
+      if (activas.length && !supervisorVivo(lote)) errores.push(`Lote ${lote.id} con ${activas.length} corridas activas y sin supervisor → qach run --resume`);
       else if (restos.length && !activas.length) avisos.push(`${restos.length} conf(s) envoltorio huérfanas junto a las confs → qach uninstall las limpia`);
     }
   }

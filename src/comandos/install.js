@@ -103,6 +103,6 @@ export default async function install(ctx) {
     lineas.push('Faltan datos (preguntalos una sola vez y guardalos):', ...preguntas.map((p) => `PREGUNTA: ${p}`), ...lineasOpcionales);
     return { codigo: EXIT.PREGUNTAR, lineas, completo: true };
   }
-  lineas.push(...lineasOpcionales, 'Siguiente: el exploratorio (qach-explorar) arma .qach/conocimiento.md antes de cualquier cambio.');
+  lineas.push(...lineasOpcionales, 'Siguiente: el exploratorio (qach-explorer) arma .qach/conocimiento.md antes de cualquier cambio.');
   return { codigo: EXIT.OK, lineas, completo: opcionales.length > 0 };
 }

@@ -26,7 +26,7 @@ export const MAX_LINEAS = 30;
 export function recortar(lineas, max = MAX_LINEAS) {
   if (!Number.isFinite(max) || lineas.length <= max) return lineas;
   const resto = lineas.length - (max - 1);
-  return [...lineas.slice(0, max - 1), `… (+${resto} líneas; usá --todo para ver todo)`];
+  return [...lineas.slice(0, max - 1), `… (+${resto} líneas; usá --all para ver todo)`];
 }
 
 export const resultado = (codigo, lineas = []) => ({ codigo, lineas });

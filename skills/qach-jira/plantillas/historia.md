@@ -17,7 +17,7 @@
 
 ## Criterios de terminado
 - Escenarios con el tag de cada test case automatizado.
-- `qach validar --changed` sin errores y revisión aprobada.
+- `qach validate --changed` sin errores y revisión aprobada.
 - Corrida en <target> en verde y evidencia adjunta.
 
 ## Dependencias y riesgos

@@ -239,10 +239,10 @@ export function preguntasOpcionales(config) {
     );
   if (!config.casos.nombres.testCase)
     p.push(
-      'casos.nombres — ¿Cómo nombran test sets y test cases? Ej.: test set "{producto}" · caso "[{testSet}] {caso}" · error "[{testSet}] Error: {caso}" → qach config set casos.nombres.testCase "[{testSet}] {caso}" (ídem testSet y testCaseError) y un par de ejemplos reales con qach config agregar casos.ejemplos "<nombre>". También sirve la key de un test set real: se leen sus casos, se propone el patrón y se guarda con qach config set casos.referencia <KEY>',
+      'casos.nombres — ¿Cómo nombran test sets y test cases? Ej.: test set "{producto}" · caso "[{testSet}] {caso}" · error "[{testSet}] Error: {caso}" → qach config set casos.nombres.testCase "[{testSet}] {caso}" (ídem testSet y testCaseError) y un par de ejemplos reales con qach config add casos.ejemplos "<nombre>". También sirve la key de un test set real: se leen sus casos, se propone el patrón y se guarda con qach config set casos.referencia <KEY>',
     );
   p.push(
-    'plantillas — ¿Tienen plantillas propias de bug, historia de automatización, test set, test case o test plan? Pegalas, o pasá la key de un issue real que sirva de ejemplo y se arma la plantilla a partir de él; se guardan con qach plantilla set <nombre>. Si no, se usan las base (qach plantilla lista).',
+    'plantillas — ¿Tienen plantillas propias de bug, historia de automatización, test set, test case o test plan? Pegalas, o pasá la key de un issue real que sirva de ejemplo y se arma la plantilla a partir de él; se guardan con qach template set <nombre>. Si no, se usan las base (qach template list).',
   );
   if (!config.regresion.jql)
     p.push('regresion.jql — ¿Qué JQL trae las historias del ciclo de regresión? Ej.: project = {proyecto} AND sprint in openSprints() AND status = "<estado del tablero>" → qach config set regresion.jql "<jql>"');

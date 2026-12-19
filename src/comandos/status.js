@@ -37,13 +37,13 @@ export default async function status(ctx) {
       lineas.push(`  ${ICONO[r.estado] ?? '?'} ${r.id} ${path.basename(r.feature)} · ${r.target}${r.app ? ` · ${r.app}` : ''} · ${r.estado} ${t}${detalle}`);
     }
     if (activo && corridas.some((r) => ACTIVOS.has(r.estado)) && !supervisorVivo(lote)) {
-      lineas.push('⚠ El supervisor no está corriendo. Reanudalo con: qach run --reanudar');
+      lineas.push('⚠ El supervisor no está corriendo. Reanudalo con: qach run --resume');
     }
     if (lote.allure) lineas.push(`Allure combinado: ${lote.allure}`);
   } else lineas.push('Sin corridas todavía.');
   const nRepo = pendientes(repo.rutas.decisiones).length;
   const nKit = pendientes(rutaAprendizajes(ctx.env)).length;
-  if (nRepo || nKit) lineas.push(`Aprendizajes pendientes: ${nRepo} del repo · ${nKit} generales → qach mejoras`);
+  if (nRepo || nKit) lineas.push(`Aprendizajes pendientes: ${nRepo} del repo · ${nKit} generales → qach improvements`);
   const preguntas = preguntasPendientes(c);
   if (preguntas.length) lineas.push(...preguntas.map((p) => `PREGUNTA: ${p}`));
   return { codigo: preguntas.length ? EXIT.PREGUNTAR : EXIT.OK, lineas };

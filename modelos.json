@@ -1,5 +1,5 @@
 {
-  "_nota": "Niveles de modelo de los subagentes (el agente principal, qach, usa el modelo del selector). Con model-policy preferred, si el primero no está disponible se usa el siguiente. Cambiar con: qach modelos set <nivel> <modelo…> y después qach setup.",
+  "_nota": "Niveles de modelo de los subagentes (el agente principal, qach, usa el modelo del selector). Con model-policy preferred, si el primero no está disponible se usa el siguiente. Cambiar con: qach models set <nivel> <modelo…> y después qach setup.",
   "niveles": {
     "barato": ["Claude Haiku 5.5 (copilot)", "GPT-6 Luna (copilot)", "MAI Code 2 Flash (copilot)"],
     "medio": ["Claude Sonnet 5.5 (copilot)", "GPT-6.1 Terra (copilot)", "Gemini 4 Hydrogen (copilot)"],

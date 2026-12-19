@@ -103,7 +103,7 @@ test('corridas apiladas: mismo lote, 2 en paralelo en BrowserStack y el resto en
   // La etiqueta interna no lleva la app (puede ser un id interno de la plataforma, como bs://…)
   assert.ok(cs.every((c) => c.app && !c.build.includes(c.app)), JSON.stringify(cs.map((c) => [c.build, c.app])));
   // Reintentos y build en el reporte
-  const rep = await qach(dir, ['report', '--todo']);
+  const rep = await qach(dir, ['report', '--all']);
   assert.match(texto(rep), /↻ Alta con plazo de 60 días · failed → passed/);
   assert.match(texto(rep), /build https:\/\/automate\.browserstack\.com/);
   assert.match(texto(rep), /Usuarios OK: .*U-0001/);
@@ -124,12 +124,12 @@ test('falla repetida dos veces: frena con código 4 y no deja correr de nuevo', 
   const tercera = await qach(dir, ['run', 'transferencia', '--target', 'local', '--app', 'default', '--dry-run']);
   assert.equal(tercera.codigo, EXIT.PRESUPUESTO, texto(tercera));
   assert.match(texto(tercera), /FRENO/);
-  const caps = await qach(dir, ['capturas']);
+  const caps = await qach(dir, ['screenshots']);
   assert.equal(caps.codigo, EXIT.OK, texto(caps));
   assert.match(texto(caps), /Capturas restantes en el lote: 2/);
-  await qach(dir, ['capturas']);
-  await qach(dir, ['capturas']);
-  assert.equal((await qach(dir, ['capturas'])).codigo, EXIT.PRESUPUESTO);
+  await qach(dir, ['screenshots']);
+  await qach(dir, ['screenshots']);
+  assert.equal((await qach(dir, ['screenshots'])).codigo, EXIT.PRESUPUESTO);
 });
 
 test('cancelación: solo la corrida pedida, y la evidencia de otras queda intacta', async () => {
@@ -205,6 +205,6 @@ test('el plan vence, cambia o se agota el presupuesto del lote', async () => {
   await planYLanzar(dir, 'alta cliente', 'local', envBase({ FALSO_MS: '3000' }));
   const otro = await qach(dir, ['run', 'transferencia', '--target', 'local', '--app', 'default', '--dry-run']);
   assert.equal(otro.codigo, EXIT.PRESUPUESTO);
-  await qach(dir, ['cancel', '--lote']);
+  await qach(dir, ['cancel', '--batch']);
   await esperarFinLote(dir);
 });

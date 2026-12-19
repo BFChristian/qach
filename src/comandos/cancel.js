@@ -9,12 +9,12 @@ import { EXIT, errorUso } from '../salida.js';
 export default async function cancel(ctx) {
   const repo = contextoRepo(ctx.cwd);
   let objetivo;
-  if (ctx.flags.lote) {
+  if (ctx.flags.batch) {
     const lote = loteActual(repo);
     objetivo = lote ? corridasDeLote(repo, lote.id).filter((r) => ACTIVOS.has(r.estado)) : [];
   } else {
     const id = ctx.args[0];
-    if (!id) throw errorUso('Uso: qach cancel <id-corrida> | --lote');
+    if (!id) throw errorUso('Uso: qach cancel <id-corrida> | --batch');
     const r = buscarCorrida(repo, id);
     if (!r) return { codigo: EXIT.FALLA, lineas: [`No existe la corrida ${id}.`] };
     objetivo = [r];

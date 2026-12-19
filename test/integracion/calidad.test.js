@@ -8,7 +8,7 @@ import { EXIT } from '../../src/salida.js';
 test('validar --changed: solo los cambios, con errores que frenan', async () => {
   const dir = repoTemporal('mobile');
   await qach(dir, ['install']);
-  assert.match(texto(await qach(dir, ['validar', '--changed'])), /No hay archivos de tests cambiados/);
+  assert.match(texto(await qach(dir, ['validate', '--changed'])), /No hay archivos de tests cambiados/);
   fs.appendFileSync(
     path.join(dir, 'test/features/pagos/transferencia.feature'),
     `
@@ -20,7 +20,7 @@ test('validar --changed: solo los cambios, con errores que frenan', async () => 
 `,
   );
   fs.writeFileSync(path.join(dir, 'test/steps/nuevo.spec.ts'), "it.only('x', () => {});\n");
-  const r = await qach(dir, ['validar', '--changed']);
+  const r = await qach(dir, ['validate', '--changed']);
   assert.equal(r.codigo, EXIT.FALLA, texto(r));
   assert.match(texto(r), /\[step-indefinido\] test\/features\/pagos\/transferencia\.feature:\d+ Paso sin step definition: "veo el aviso de saldo insuficiente"/);
   assert.match(texto(r), /\[spec-nuevo\] test\/steps\/nuevo\.spec\.ts/);
@@ -31,7 +31,7 @@ test('validar --changed: solo los cambios, con errores que frenan', async () => 
 test('auditar: repo completo, informe y --since ultima', async () => {
   const dir = repoTemporal('mobile');
   await qach(dir, ['install']);
-  const r = await qach(dir, ['auditar']);
+  const r = await qach(dir, ['audit']);
   assert.equal(r.codigo, EXIT.OK, texto(r));
   const t = texto(r);
   assert.match(t, /\[step-sin-uso\] test\/steps\/clientes\.steps\.ts:\d+ Sin uso: paso que nadie usa/);
@@ -41,12 +41,12 @@ test('auditar: repo completo, informe y --since ultima', async () => {
   const informes = fs.readdirSync(path.join(dir, '.qach/auditorias')).filter((f) => f.endsWith('.md'));
   assert.equal(informes.length, 1);
 
-  const sinCambios = await qach(dir, ['auditar', '--since', 'ultima']);
+  const sinCambios = await qach(dir, ['audit', '--since', 'ultima']);
   assert.match(texto(sinCambios), /cambios desde [0-9a-f]{8} \(0 archivos\)\): 0 errores · 0 avisos/);
   fs.writeFileSync(path.join(dir, 'test/steps/pagos.steps.ts'), "import { Then } from '@wdio/cucumber-framework';\nThen('veo el comprobante', async () => { const password = 'abc12345'; });\n");
   git(dir, 'add', '.');
   git(dir, 'commit', '-q', '-m', 'pagos');
-  const conCambios = await qach(dir, ['auditar', '--since', 'ultima']);
+  const conCambios = await qach(dir, ['audit', '--since', 'ultima']);
   assert.equal(conCambios.codigo, EXIT.FALLA);
   assert.match(texto(conCambios), /\[credencial\] test\/steps\/pagos\.steps\.ts:2/);
   assert.match(texto(conCambios), /\[step-duplicado\] test\/steps\/pagos\.steps\.ts:2/);
@@ -56,7 +56,7 @@ test('auditar: repo completo, informe y --since ultima', async () => {
 test('cobertura: camino, objeto de prueba y sin cobertura', async () => {
   const dir = repoTemporal('mobile');
   await qach(dir, ['install']);
-  const r = await qach(dir, ['cobertura', 'que la app está abierta', 'transfiero 50 a la cuenta "Corriente"', 'veo el aviso de saldo insuficiente']);
+  const r = await qach(dir, ['coverage', 'que la app está abierta', 'transfiero 50 a la cuenta "Corriente"', 'veo el aviso de saldo insuficiente']);
   const t = texto(r);
   assert.match(t, /1\. "que la app está abierta" → objeto de prueba\? mismo paso en 3 escenario\(s\): test\/features\/clientes\/alta\.feature:5 \(Background\) · test\/features\/pagos\/transferencia\.feature:6/);
   assert.match(t, /2\. .* → camino: test\/steps\/clientes\.steps\.ts:\d+ · usado en 1 paso/);

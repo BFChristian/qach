@@ -17,8 +17,8 @@ export default async function config(ctx) {
     guardarConfig(repo, crudo);
     return { codigo: EXIT.OK, lineas: [`OK ${clave} = ${JSON.stringify(valor)}`] };
   }
-  if (accion === 'agregar') {
-    if (!clave || !resto.length) throw errorUso('Uso: qach config agregar <clave-lista> <valor-json>   (ej.: causas \'{"patron":"x","causa":"y"}\')');
+  if (accion === 'add') {
+    if (!clave || !resto.length) throw errorUso('Uso: qach config add <clave-lista> <valor-json>   (ej.: causas \'{"patron":"x","causa":"y"}\')');
     const crudo = structuredClone(repo.crudo);
     const actual = obtener(crudo, clave) ?? [];
     if (!Array.isArray(actual)) throw errorUso(`${clave} no es una lista.`);
@@ -26,5 +26,5 @@ export default async function config(ctx) {
     guardarConfig(repo, crudo);
     return { codigo: EXIT.OK, lineas: [`OK agregado a ${clave} (${actual.length + 1} elementos)`] };
   }
-  throw errorUso('Uso: qach config get [clave] | set <clave> <valor> | agregar <lista> <valor>');
+  throw errorUso('Uso: qach config get [clave] | set <clave> <valor> | add <lista> <valor>');
 }

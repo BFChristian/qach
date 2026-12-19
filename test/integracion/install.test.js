@@ -68,30 +68,30 @@ test('adaptación a web, playwright (api) y genérico', async () => {
 test('mapa, conocimiento y su vigencia', async () => {
   const dir = repoTemporal('mobile');
   await qach(dir, ['install']);
-  const m = await qach(dir, ['mapa']);
+  const m = await qach(dir, ['map']);
   assert.equal(m.codigo, EXIT.OK);
   assert.match(texto(m), /2 features · 5 escenarios · 8 steps · 2 page objects/);
   assert.match(texto(m), /Conocimiento: falta/);
-  const g = await qach(dir, ['conocimiento', 'guardar'], { stdin: '# Conocimiento\n- stack wdio' });
+  const g = await qach(dir, ['knowledge', 'save'], { stdin: '# Conocimiento\n- stack wdio' });
   assert.equal(g.codigo, EXIT.OK, texto(g));
-  assert.match(texto(await qach(dir, ['conocimiento', 'estado'])), /vigente/);
+  assert.match(texto(await qach(dir, ['knowledge', 'status'])), /vigente/);
   fs.writeFileSync(path.join(dir, 'test/features/nuevo.feature'), 'Feature: Nuevo\n');
-  assert.match(texto(await qach(dir, ['conocimiento', 'estado'])), /desactualizado/);
+  assert.match(texto(await qach(dir, ['knowledge', 'status'])), /desactualizado/);
   const largo = Array.from({ length: 200 }, (_, i) => `l${i}`).join('\n');
-  assert.equal((await qach(dir, ['conocimiento', 'guardar'], { stdin: largo })).codigo, EXIT.USO);
+  assert.equal((await qach(dir, ['knowledge', 'save'], { stdin: largo })).codigo, EXIT.USO);
 });
 
 test('mapa: Allure con reporter y sin CLI no sale como no detectado', async () => {
   const dir = repoTemporal('web');
   await qach(dir, ['install']);
-  const m = await qach(dir, ['mapa']);
+  const m = await qach(dir, ['map']);
   assert.equal(m.codigo, EXIT.OK, texto(m));
   assert.match(texto(m), /Allure: (npx allure|allure|resultados sí, sin CLI)/);
 });
 
 test('fuera de un repo o sin instalar, guía con códigos de salida', async () => {
   const dir = repoTemporal('generico');
-  const r = await qach(dir, ['mapa']);
+  const r = await qach(dir, ['map']);
   assert.equal(r.codigo, EXIT.PREGUNTAR);
   assert.match(texto(r), /qach install/);
   const u = await qach(dir, ['nada']);

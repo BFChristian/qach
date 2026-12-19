@@ -63,21 +63,21 @@ Elegí **qach** en el selector de agentes del chat y pedí:
 | Agente | Hace | Modelo |
 |---|---|---|
 | `qach` | Habla con vos, delega, aplica los gates y lanza las corridas | El que elijas en el selector |
-| `qach-explorar` | Primera lectura y cobertura (solo lee) | barato |
-| `qach-analizar` | Entiende historias (Jira + Confluence), sugiere casos y hace las consultas y búsquedas en Jira (solo lee) | medio |
-| `qach-disenar` | Redundante / extiende / nuevo y borrador Gherkin | medio |
-| `qach-implementar` | Escribe features, steps y page objects y valida | código |
-| `qach-ejecutar` | Prepara corridas complejas y diagnostica fallas (no lanza) | barato |
-| `qach-revisar` | Gate de cierre, auditoría del repo y propuestas de mejora | medio |
+| `qach-explorer` | Primera lectura y cobertura (solo lee) | barato |
+| `qach-analyst` | Entiende historias (Jira + Confluence), sugiere casos y hace las consultas y búsquedas en Jira (solo lee) | medio |
+| `qach-designer` | Redundante / extiende / nuevo y borrador Gherkin | medio |
+| `qach-implementer` | Escribe features, steps y page objects y valida | código |
+| `qach-runner` | Prepara corridas complejas y diagnostica fallas (no lanza) | barato |
+| `qach-reviewer` | Gate de cierre, auditoría del repo y propuestas de mejora | medio |
 | `qach-jira` | Bugs, evidencia, historias, test sets, test cases y test plans; Jira por MCP | barato |
 
-Los niveles están en [`modelos.json`](modelos.json), cada uno como una lista con preferencia: si el primer modelo no está disponible, se usa el siguiente.
+Los niveles están en [`models.json`](modelos.json), cada uno como una lista con preferencia: si el primer modelo no está disponible, se usa el siguiente.
 
 ```bash
-qach modelos
+qach models
 ```
 ```bash
-qach modelos set barato "GPT-6 Luna" "Claude Haiku 5.5"
+qach models set barato "GPT-6 Luna" "Claude Haiku 5.5"
 ```
 Para un problema difícil, elegí un modelo fuerte en el selector solo para ese rato. Para ver cuánto gasta cada subagente, activá `chat.subagents.showCreditUsage` en VS Code.
 
@@ -96,66 +96,68 @@ Para un problema difícil, elegí un modelo fuerte en el selector solo para ese 
 - la línea para adjuntar `ABC-101_allure.html`;
 - una sección por feature, con las variantes de los Outline compactadas ("30 / 60 / 90 días") y las re-corridas anotadas ("❌ 10/12 15:20 → ✅ 10/12 17:05").
 
-`--fusionar` reemplaza solo los features que se volvieron a correr y conserva lo escrito a mano en la descripción. Con el MCP de Atlassian, qach-jira lee la descripción, fusiona y la escribe con tu sí. Sin MCP, `--copiar` deja el texto en el portapapeles.
+`--merge` reemplaza solo los features que se volvieron a correr y conserva lo escrito a mano en la descripción. Con el MCP de Atlassian, qach-jira lee la descripción, fusiona y la escribe con tu sí. Sin MCP, `--copy` deja el texto en el portapapeles.
 
-Solo se editan los issues que creaste vos (a mano o con qach). Antes de editar, qach-jira le pasa el creador del issue a `qach jira ABC-101 --permiso <accountId>`, que lo compara con tu cuenta (`jira.cuenta`). `--fusionar` no corre sin ese permiso. Si el issue es ajeno, por ejemplo una historia que escribió producto, la evidencia va como comentario: `--comentario` arma uno con lo corrido desde la última vez.
+Solo se editan los issues que creaste vos (a mano o con qach). Antes de editar, qach-jira le pasa el creador del issue a `qach jira ABC-101 --creator <accountId>`, que lo compara con tu cuenta (`jira.cuenta`). `--merge` no corre sin ese permiso. Si el issue es ajeno, por ejemplo una historia que escribió producto, la evidencia va como comentario: `--comment` arma uno con lo corrido desde la última vez.
 
 Las corridas hechas por fuera de qach se suman con:
 ```bash
-qach importar --results allure-results --since 15:20 --jira ABC-101
+qach import --results allure-results --since 15:20 --jira ABC-101
 ```
 
 ## Casos de prueba y automatización
-- **Semántica de nombres por equipo**: los patrones de test set y test case (y los de error, si son distintos) se configuran con variables `{producto}`, `{testSet}` y `{caso}`. Por ejemplo, test set `{producto}` y caso `[{testSet}] {caso}`. También se guardan ejemplos reales. `qach casos validar` revisa los nombres antes de crearlos.
-- **Plantillas por equipo**: historia de automatización, test set, test case, test plan y bug. `qach plantilla set <nombre>` guarda la de tu equipo y, si no hay, se usa la base.
-- **Regla de calidad**: sin test set y test cases no se automatiza. `qach casos verificar <KEY>` es el gate: si faltan, primero análisis, después casos y después el alta en Jira.
+- **Semántica de nombres por equipo**: los patrones de test set y test case (y los de error, si son distintos) se configuran con variables `{producto}`, `{testSet}` y `{caso}`. Por ejemplo, test set `{producto}` y caso `[{testSet}] {caso}`. También se guardan ejemplos reales. `qach cases validate` revisa los nombres antes de crearlos.
+- **Plantillas por equipo**: historia de automatización, test set, test case, test plan y bug. `qach template set <nombre>` guarda la de tu equipo y, si no hay, se usa la base.
+- **Regla de calidad**: sin test set y test cases no se automatiza. `qach cases verify <KEY>` es el gate: si faltan, primero análisis, después casos y después el alta en Jira.
 - **Análisis guardado**: el análisis de cada historia queda en `.qach/analisis/` y se reutiliza para casos y automatización sin volver a leer Jira ni Confluence.
 
 ## Ciclo de regresión
 Al arrancar el sprint ("arranca la regresión"):
-1. La JQL del tablero (`regresion.jql`, distinta en cada tablero) trae las historias del ciclo, con sus test sets.
-2. `qach regresion preparar` suma el **núcleo**, los test sets que siempre van y que cargás una vez con `qach regresion nucleo agregar`, junto con los de las historias. Recorta por capacidad (días × casos por día) y avisa qué historias no tienen casos.
+1. La JQL del tablero (`regression.jql`, distinta en cada tablero) trae las historias del ciclo, con sus test sets.
+2. `qach regression prepare` suma el **núcleo**, los test sets que siempre van y que cargás una vez con `qach regression core add`, junto con los de las historias. Recorta por capacidad (días × casos por día) y avisa qué historias no tienen casos.
 3. Con tu sí, qach-jira crea el test plan con la etiqueta (o fixVersion) de la versión y linkea las historias.
-4. `qach regresion checklist` deja lo que se hace a mano en Xray, como sumar los test sets al test plan o crear la ejecución. Hoy `xray.modo` es `manual`; la carga por API de Xray queda para cuando se defina.
+4. `qach regression checklist` deja lo que se hace a mano en Xray, como sumar los test sets al test plan o crear la ejecución. Hoy `xray.modo` es `manual`; la carga por API de Xray queda para cuando se defina.
 
 ## Mejora continua
 - Cuando corregís a qach o le enseñás cómo se hace algo, lo registra en el momento:
   - si es de ese proyecto, en `.qach/decisiones.md`;
   - si sirve para cualquier proyecto, en `~/.config/qach/aprendizajes.md`.
-- "qach upgrade" (o `qach mejoras`) junta lo pendiente y las fallas sin causa conocida:
+- "qach upgrade" (o `qach improvements`) junta lo pendiente y las fallas sin causa conocida:
   - lo del proyecto se aplica a la config o al conocimiento, con tu OK;
   - lo general se convierte en una **propuesta para el kit**, sin datos del proyecto, guardada en `~/.config/qach/mejoras/`, fuera de todo repo.
 - Para aplicar la propuesta:
-  1. abrís este repo (el del kit) en VS Code o Claude Code y pegás la propuesta (`qach mejoras mostrar`);
+  1. abrís este repo (el del kit) en VS Code o Claude Code y pegás la propuesta (`qach improvements show`);
   2. revisás el diff y commiteás;
   3. corrés `qach setup`, que actualiza los agentes instalados;
-  4. corrés `qach mejoras aplicada <id>`.
+  4. corrés `qach improvements applied <id>`.
 
 ## Comandos del CLI
 | Comando | Para qué |
 |---|---|
-| `setup [--claude] [--quitar]` | Agentes y skills en tu perfil |
-| `install` · `uninstall [--todo]` · `doctor` | Preparar, quitar y revisar qach en el repo |
-| `status` · `mapa` · `conocimiento` | Estado, mapa del repo y conocimiento |
-| `find` · `cobertura` | Buscar features y cobertura existente por paso |
+| `setup [--claude] [--remove]` | Agentes y skills en tu perfil |
+| `install` · `uninstall [--all]` · `doctor` | Preparar, quitar y revisar qach en el repo |
+| `status` · `map` · `knowledge` | Estado, mapa del repo y conocimiento |
+| `find` · `coverage` | Buscar features y cobertura existente por paso |
 | `run --dry-run` · `run --plan` · `cancel` | Corridas |
-| `report` · `logs` · `capturas` · `importar` | Resultados |
-| `validar --changed` · `auditar [--since]` | Calidad del código de tests |
-| `jira` · `bug` · `titulos` | Textos para Jira |
-| `analisis` · `casos` · `plantilla` | Historias, test sets y test cases, plantillas del equipo |
-| `regresion` | Ciclo de regresión: JQL, núcleo, borrador del test plan, checklist |
-| `config` · `modelos` · `decision` · `mejoras` | Configuración, aprendizajes y mejora continua |
+| `report` · `logs` · `screenshots` · `import` | Resultados |
+| `validate --changed` · `audit [--since]` | Calidad del código de tests |
+| `jira` · `bug` · `titles` | Textos para Jira |
+| `analysis` · `cases` · `template` | Historias, test sets y test cases, plantillas del equipo |
+| `regression` | Ciclo de regresión: JQL, núcleo, borrador del test plan, checklist |
+| `config` · `models` · `decision` · `improvements` | Configuración, aprendizajes y mejora continua |
 
-La salida es corta (30 líneas como máximo, salvo `--todo`). Códigos de salida: **0** ok · **1** falla · **2** hay que preguntarte algo · **3** falló la ceremonia previa · **4** presupuesto agotado o freno · **64** error de uso.
+Los nombres de agentes, skills, comandos, subcomandos y flags están en inglés; la config, las instrucciones y lo que qach te muestra siguen en español. Los nombres de antes en español (`mejoras aplicada`, `--fusionar`…) siguen andando por un tiempo.
+
+La salida es corta (30 líneas como máximo, salvo `--all`). Códigos de salida: **0** ok · **1** falla · **2** hay que preguntarte algo · **3** falló la ceremonia previa · **4** presupuesto agotado o freno · **64** error de uso.
 
 ## Qué guarda `.qach/` en cada repo
 - `config.json`: stack, rutas, targets, versión de app, alias, causas, glosario, ceremonia, presupuesto, archivos protegidos, y cómo trabaja el equipo (Jira, semántica de casos, regresión).
-- `conocimiento.md`, `decisiones.md` y `titulos.json`.
-- `plantillas/`: las plantillas propias del equipo.
-- `analisis/`, `casos/` y `regresion/`: análisis de historias, registro historia → test set → casos, y ciclos de regresión.
+- `knowledge.md`, `decisiones.md` y `titles.json`.
+- `templates/`: las plantillas propias del equipo.
+- `analysis/`, `cases/` y `regression/`: análisis de historias, registro historia → test set → casos, y ciclos de regresión.
 - `hooks/usuarios.mjs`: de dónde sacar el usuario de cada escenario; se adapta a cada repo.
 - `runs/`, `jira/` y `auditorias/`: evidencia, textos e informes.
-- `mejoras/`: copia de los documentos de mejora generados en este repo.
+- `improvements/`: copia de los documentos de mejora generados en este repo.
 
 `install` crea `hooks/`, `runs/`, `planes/`, `jira/` y `auditorias/`; el resto aparece cuando usás cada función. Una carpeta vacía es una función que todavía no usaste, no un residuo: no hace falta borrarla.
 
@@ -163,9 +165,9 @@ La salida es corta (30 líneas como máximo, salvo `--todo`). Códigos de salida
 1. En el chat, dentro de tu repo de tests, corregí a qach cuando se equivoque: lo registra.
 2. Escribile **"qach upgrade"**. Deja un documento en `.qach/mejoras/` con la propuesta y los aprendizajes generales. Solo genera el documento: no abre ni toca el repo del kit.
 3. Abrí el repo del kit, pegá el documento más reciente y pedí que lo apliquen. Revisá el diff y commiteá.
-4. `qach setup`, y `qach mejoras aplicada <id>`.
+4. `qach setup`, y `qach improvements applied <id>`.
 
-El documento no lleva nada del proyecto: las correcciones del repo (navegación, alcance, datos) y las fallas sin causa se aplican en el repo con `qach mejoras`. Cada documento nuevo reemplaza a los anteriores sin aplicar, así que alcanza con aplicar el último.
+El documento no lleva nada del proyecto: las correcciones del repo (navegación, alcance, datos) y las fallas sin causa se aplican en el repo con `qach improvements`. Cada documento nuevo reemplaza a los anteriores sin aplicar, así que alcanza con aplicar el último.
 
 Sin el agente, `qach upgrade` arma el documento solo con lo registrado.
 
@@ -202,7 +204,7 @@ qach setup --claude
 ```
 Instala los subagentes en `~/.claude/agents`, el agente principal como `/qach` y las skills en `~/.claude/skills`, un solo lugar que leen VS Code y Claude Code.
 
-El MCP de Atlassian se busca en la config de Claude Code (`~/.claude.json` y `.mcp.json`; solo la lee). Si está, `qach-jira` y `qach-analizar` quedan con una lista cerrada de tools (`mcp__<servidor>__…`). Si no está, por ejemplo porque usás el conector de Atlassian de claude.ai, que no figura en ningún archivo, heredan las herramientas de la sesión menos las que editan archivos.
+El MCP de Atlassian se busca en la config de Claude Code (`~/.claude.json` y `.mcp.json`; solo la lee). Si está, `qach-jira` y `qach-analyst` quedan con una lista cerrada de tools (`mcp__<servidor>__…`). Si no está, por ejemplo porque usás el conector de Atlassian de claude.ai, que no figura en ningún archivo, heredan las herramientas de la sesión menos las que editan archivos.
 
 Si el conector no está disponible, también sirve el MCP remoto de Atlassian por stdio con `mcp-remote` (la autenticación es OAuth, en el navegador). Un `.mcp.json` en la raíz del repo, que creás vos (qach no lo crea ni lo edita):
 ```json
@@ -217,8 +219,8 @@ Después, `qach setup --claude`. En VS Code va en `.vscode/mcp.json` (bajo `serv
 Las tools del MCP piden el sitio (`cloudId`): la primera vez se obtiene con `getAccessibleAtlassianResources` y queda en `jira.sitio`.
 
 ## Desinstalar
-- En cada repo: `qach uninstall` conserva la evidencia y `qach uninstall --todo` borra `.qach/` y la exclusión.
-- En el perfil: `qach setup --quitar`.
+- En cada repo: `qach uninstall` conserva la evidencia y `qach uninstall --all` borra `.qach/` y la exclusión.
+- En el perfil: `qach setup --remove`.
 
 ## Desarrollo
 ```bash

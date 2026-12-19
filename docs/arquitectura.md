@@ -10,7 +10,7 @@ VS Code (Copilot)                         Perfil del usuario              Repo d
         ▲  skills (~/.copilot/skills)                               └─────────────────────┘
         └─ agentes (~/.copilot/agents) generados por `qach setup`
 ```
-- **Agentes** (`plantillas/copilot/*.agent.md`): cuerpos cortos con roles, reglas y a quién delegar. `qach setup` los renderiza con los modelos de `modelos.json` (o los tuyos), las tools del MCP de Jira si existe y el comando del CLI.
+- **Agentes** (`templates/copilot/*.agent.md`): cuerpos cortos con roles, reglas y a quién delegar. `qach setup` los renderiza con los modelos de `models.json` (o los tuyos), las tools del MCP de Jira si existe y el comando del CLI.
 - **Skills** (`skills/qach-*`): el detalle que se carga solo cuando hace falta, más referencias por stack y plantillas. El campo `skills:` de cada agente limita qué skills ve.
 - **CLI** (`src/`): todo lo determinístico. Cada comando devuelve `{codigo, lineas}`; la salida se recorta a 30 líneas.
 
@@ -27,13 +27,13 @@ VS Code (Copilot)                         Perfil del usuario              Repo d
 | `allure.js` · `resumen.js` · `causas.js` | Lectura de resultados, reintentos, causa por regex y usuarios por hook |
 | `reporte.js` | Reporte del lote y Allure combinado (`--single-file`) |
 | `jira/` | Apilado por issue, render del texto y fusión con la descripción existente |
-| `auditoria/reglas.js` | Reglas compartidas por `validar --changed` y `auditar` |
+| `auditoria/reglas.js` | Reglas compartidas por `validate --changed` y `audit` |
 | `perfil.js` · `comandos/setup.js` | Instalación en el perfil, modelos y detección del MCP de Atlassian |
-| `plantillas.js` | Plantillas del equipo (`.qach/plantillas/`) con fallback a las del kit |
+| `templates.js` | Plantillas del equipo (`.qach/plantillas/`) con fallback a las del kit |
 | `comandos/casos.js` | Semántica de nombres (patrón → regex), registro historia → test set → casos y gate "sin casos no se automatiza" |
 | `comandos/analisis.js` | Análisis de historias guardado para reutilizar |
 | `comandos/regresion.js` | Selección de test sets (núcleo + historias, prioridad, capacidad), borrador del test plan y checklist |
-| `mejoras.js` · `comandos/mejoras.js` | Aprendizajes del repo y generales, propuesta para el kit y marcado de aplicados |
+| `improvements.js` · `comandos/mejoras.js` | Aprendizajes del repo y generales, propuesta para el kit y marcado de aplicados |
 
 ## Flujo de una corrida
 1. `run --dry-run`:
@@ -63,7 +63,7 @@ VS Code (Copilot)                         Perfil del usuario              Repo d
 **En Windows:**
 - El comando de la corrida se lanza sin `shell: true`: los `.exe` van directo y los `.cmd`/`.bat` (`npx`, `npm`) por `cmd.exe`, citando cada argumento (`util/proc.js`, `paraSpawn`).
 - La corrida no va desacoplada (un hijo desacoplado lanzado por `cmd.exe` pierde la salida), y cancelar usa `taskkill /T /F` sobre su árbol: no hay SIGTERM, así que el runner no alcanza a limpiar.
-- La ceremonia previa y `validar.comandos` corren en `cmd.exe`, como los scripts de npm.
+- La ceremonia previa y `validate.comandos` corren en `cmd.exe`, como los scripts de npm.
 
 ## Confs envoltorio
 `config/.qach-r-1a2b.wdio.bs.conf.ts` importa la conf original y solo sobreescribe rutas propias de qach:
@@ -82,7 +82,7 @@ En Playwright cambia el `resultsDir` de `allure-playwright`. Se respeta el estil
 - `fusionar.js` no usa marcadores HTML, porque el formato de Jira puede borrarlos:
   - reconoce las secciones por su título (actual o anterior) y por prefijos conocidos de línea (`Resultado:`, `|`, `Fallas:`, `Evidencia:`, `Usuarios:`);
   - reconoce el encabezado por su fila de títulos.
-- Solo se reemplazan los features corridos después de la última aplicación (`--aplicado`).
+- Solo se reemplazan los features corridos después de la última aplicación (`--applied`).
 
 ## Auditoría y validación
 Las reglas son determinísticas y comparten implementación:
@@ -93,11 +93,11 @@ Las reglas son determinísticas y comparten implementación:
 - rutas de la config que no existen;
 - `.spec` nuevos en repos Gherkin y archivos protegidos modificados.
 
-`auditar --since ultima` usa el último commit auditado guardado en `estado.json`. El informe queda en `.qach/auditorias/<fecha>.md` y qach-revisar agrega su sección de criterio con `auditar --criterio`.
+`audit --since ultima` usa el último commit auditado guardado en `estado.json`. El informe queda en `.qach/auditorias/<fecha>.md` y qach-reviewer agrega su sección de criterio con `audit --criteria`.
 
 ## Jira y Confluence: quién hace qué
 El CLI no habla con Jira: no guarda credenciales ni hace llamadas de red. Los agentes leen y escriben con el MCP de Atlassian y le pasan al CLI los datos por stdin (historias, descripciones). El CLI devuelve borradores, validaciones y checklists determinísticos.
-- **qach-analizar** (nivel medio, solo lectura): `getJiraIssue`, `searchJiraIssuesUsingJql`, `getJiraIssueRemoteIssueLinks`, `searchConfluenceUsingCql` y `getConfluencePage`. Busca primero con el filtro del equipo (`jira.filtro`) y bajo las páginas de `confluence.paginas`, y amplía solo si no alcanza.
+- **qach-analyst** (nivel medio, solo lectura): `getJiraIssue`, `searchJiraIssuesUsingJql`, `getJiraIssueRemoteIssueLinks`, `searchConfluenceUsingCql` y `getConfluencePage`. Busca primero con el filtro del equipo (`jira.filtro`) y bajo las páginas de `confluence.paginas`, y amplía solo si no alcanza.
 - **qach-jira** (nivel barato): `getJiraIssue` (con `creator` pedido en `fields`, para el permiso), más `createJiraIssue`, `editJiraIssue`, `addCommentToJiraIssue`, `createIssueLink` y metadatos de tipos. Escribe solo con el borrador aprobado.
 - Los dos tienen `getAccessibleAtlassianResources`: cada tool pide el `cloudId` del sitio, que se resuelve una vez y queda en `jira.sitio`.
 - El MCP puede ser un conector o un servidor local por stdio (`mcp-remote` hacia el endpoint remoto de Atlassian): la detección lo reconoce por el nombre o por la URL.
@@ -106,12 +106,12 @@ El CLI no habla con Jira: no guarda credenciales ni hace llamadas de red. Los ag
 ## Selección de la regresión
 1. Los test sets de las historias del ciclo entran con prioridad alta; los del núcleo, con la prioridad configurada.
 2. Se ordena así:
-   - primero los forzados con `--incluir`;
+   - primero los forzados con `--include`;
    - después por prioridad;
    - a igual prioridad, primero los de historias y después los del núcleo;
    - por último, de menos a más casos.
 3. Se suman hasta `capacidad.dias × capacidad.casosPorDia`; el resto queda en "fuera por capacidad".
-4. `--incluir` y `--excluir` se acumulan entre corridas de `preparar` para el mismo ciclo (versión).
+4. `--include` y `--exclude` se acumulan entre corridas de `prepare` para el mismo ciclo (versión).
 
 ## Pruebas
 `npm test` usa `node:test` y fixtures (`test/fixtures/{mobile,web,playwright,generico}`), convertidos en repos git temporales. Las corridas usan `test/fixtures/runner-falso.js`, que escribe resultados de Allure, simula reintentos, fallas, URL de build y cancelación. Ningún test lanza un runner real ni toca el perfil del usuario: `QACH_HOME` y `QACH_VSCODE_USER` apuntan a carpetas temporales.

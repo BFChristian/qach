@@ -5,7 +5,7 @@ import { parsearSteps, expresionARegex, buscarDefiniciones } from '../../src/ste
 import { prefijoGlob } from '../../src/detectar.js';
 import { clasificarCausa } from '../../src/causas.js';
 import { tokenizarComando, parsearHora } from '../../src/util/texto.js';
-import { parsearArgs } from '../../src/cli.js';
+import { parsearArgs, traducirViejos } from '../../src/cli.js';
 
 test('parsea features en inglés y español con Outline y Background', () => {
   const f = parsearFeature(
@@ -69,4 +69,13 @@ test('utilidades de texto y argumentos', () => {
   const a = parsearArgs(['run', 'alta cliente', '--dry-run', '--target', 'local', '--app=1.2']);
   assert.deepEqual(a.pos, ['run', 'alta cliente']);
   assert.deepEqual(a.flags, { 'dry-run': true, target: 'local', app: '1.2' });
+});
+
+test('los nombres viejos en español siguen andando como alias', () => {
+  assert.deepEqual(traducirViejos(['mejoras', 'aplicada', '20261218-1', '--alcance', 'kit']), ['improvements', 'applied', '20261218-1', '--scope', 'kit']);
+  assert.deepEqual(traducirViejos(['regresion', 'nucleo', 'agregar', 'ABC-1', '--casos=3']), ['regression', 'core', 'add', 'ABC-1', '--cases=3']);
+  assert.deepEqual(traducirViejos(['jira', 'ABC-1', '--fusionar', '-', '--permiso', 'x']), ['jira', 'ABC-1', '--merge', '-', '--creator', 'x']);
+  // En comandos sin subcomandos, el texto libre no se toca.
+  assert.deepEqual(traducirViejos(['find', 'lista de precios']), ['find', 'lista de precios']);
+  assert.deepEqual(traducirViejos(['coverage', 'mostrar el saldo']), ['coverage', 'mostrar el saldo']);
 });

@@ -72,7 +72,7 @@ test('texto de Jira apilado por issue: formato, fusión, re-corridas, títulos, 
   assert.equal(sinKey.codigo, EXIT.PREGUNTAR);
   assert.match(texto(sinKey), /sugerido por la rama: ABC-101/);
 
-  const j = await qach(dir, ['jira', 'ABC-101', '--mostrar']);
+  const j = await qach(dir, ['jira', 'ABC-101', '--show']);
   assert.equal(j.codigo, EXIT.OK, texto(j));
   const t = texto(j);
   assert.match(t, /\| Feature \| Resultado \| App \| Fecha \| Build \|/);
@@ -87,34 +87,34 @@ test('texto de Jira apilado por issue: formato, fusión, re-corridas, títulos, 
   assert.match(t, /Evidencia: \[build\]\(https:\/\/automate\.browserstack\.com/);
 
   // Permiso: solo se edita lo que creó el usuario; sin permiso registrado no hay fusión
-  const sinPermiso = await qach(dir, ['jira', 'ABC-101', '--fusionar', '-'], { stdin: DESCRIPCION });
+  const sinPermiso = await qach(dir, ['jira', 'ABC-101', '--merge', '-'], { stdin: DESCRIPCION });
   assert.equal(sinPermiso.codigo, EXIT.PREGUNTAR, texto(sinPermiso));
-  assert.match(texto(sinPermiso), /--permiso <accountId>/);
-  const sinCuenta = await qach(dir, ['jira', 'ABC-101', '--permiso', '557058:producto']);
+  assert.match(texto(sinPermiso), /--creator <accountId>/);
+  const sinCuenta = await qach(dir, ['jira', 'ABC-101', '--creator', '557058:producto']);
   assert.equal(sinCuenta.codigo, EXIT.PREGUNTAR);
   assert.match(texto(sinCuenta), /atlassianUserInfo → qach config set jira\.cuenta/);
   await qach(dir, ['config', 'set', 'jira.cuenta', '557058:yo']);
-  const ajeno = await qach(dir, ['jira', 'ABC-101', '--permiso', '557058:producto']);
+  const ajeno = await qach(dir, ['jira', 'ABC-101', '--creator', '557058:producto']);
   assert.equal(ajeno.codigo, EXIT.FALLA);
   assert.match(texto(ajeno), /Ajeno: ABC-101 lo creó otra persona → no se edita/);
-  const fusionAjena = await qach(dir, ['jira', 'ABC-101', '--fusionar', '-'], { stdin: DESCRIPCION });
+  const fusionAjena = await qach(dir, ['jira', 'ABC-101', '--merge', '-'], { stdin: DESCRIPCION });
   assert.equal(fusionAjena.codigo, EXIT.USO);
-  assert.match(texto(fusionAjena), /su descripción no se edita.*--comentario/);
+  assert.match(texto(fusionAjena), /su descripción no se edita.*--comment/);
   assert.ok(!fs.existsSync(path.join(dir, '.qach/jira/ABC-101.fusionado.md')));
   // En lo ajeno, la evidencia va como comentario
-  const com = await qach(dir, ['jira', 'ABC-101', '--comentario']);
+  const com = await qach(dir, ['jira', 'ABC-101', '--comment']);
   assert.equal(com.codigo, EXIT.OK, texto(com));
   assert.match(texto(com), /Comentario para ABC-101: 2 features/);
   const comentario = fs.readFileSync(path.join(dir, '.qach/jira/ABC-101.comentario.md'), 'utf8');
   assert.match(comentario, /^\*\*Evidencia de ejecución\*\* · \d\d\/\d\d\/\d{4} \d\d:\d\d\n\n\| Feature \| Resultado/);
   assert.match(comentario, /### Alta de cliente \(ABC-101\)/);
   assert.doesNotMatch(comentario, /Descripción de la historia escrita a mano/);
-  const editable = await qach(dir, ['jira', 'ABC-101', '--permiso', '557058:yo']);
+  const editable = await qach(dir, ['jira', 'ABC-101', '--creator', '557058:yo']);
   assert.equal(editable.codigo, EXIT.OK);
   assert.match(texto(editable), /Editable: ABC-101 lo creaste vos/);
 
   // Fusión: conserva lo manual y reemplaza solo el feature corrido
-  const f = await qach(dir, ['jira', 'ABC-101', '--fusionar', '-'], { stdin: DESCRIPCION });
+  const f = await qach(dir, ['jira', 'ABC-101', '--merge', '-'], { stdin: DESCRIPCION });
   assert.equal(f.codigo, EXIT.OK, texto(f));
   const fus = fs.readFileSync(path.join(dir, '.qach/jira/ABC-101.fusionado.md'), 'utf8');
   assert.ok(fus.startsWith('Descripción de la historia escrita a mano.'));
@@ -124,12 +124,12 @@ test('texto de Jira apilado por issue: formato, fusión, re-corridas, títulos, 
   assert.match(fus, /### Transferencia entre cuentas \(ABC-102\) · App 1\.0\.0/);
   assert.match(fus, /### Alta de cliente \(ABC-101\)/);
   assert.ok(fus.indexOf('Transferencia entre cuentas (ABC-102) · App 1.0.0') < fus.indexOf('Nota manual pegada debajo.'));
-  assert.equal(await qach(dir, ['jira', 'ABC-101', '--aplicado']).then((r) => r.codigo), EXIT.OK);
+  assert.equal(await qach(dir, ['jira', 'ABC-101', '--applied']).then((r) => r.codigo), EXIT.OK);
 
   // Títulos en español: se guardan una vez y la fusión sigue encontrando la sección vieja
-  const pend = await qach(dir, ['titulos', 'pendientes', 'ABC-101']);
+  const pend = await qach(dir, ['titles', 'pending', 'ABC-101']);
   assert.match(texto(pend), /"Transferencia entre cuentas": ""/);
-  await qach(dir, ['titulos', 'set'], { stdin: JSON.stringify({ 'Transferencia entre cuentas': 'Transferencia entre cuentas propias' }) });
+  await qach(dir, ['titles', 'set'], { stdin: JSON.stringify({ 'Transferencia entre cuentas': 'Transferencia entre cuentas propias' }) });
 
   // Re-corrida: el lote nuevo se asocia al issue una vez y el texto se regenera solo al terminar
   await correr(dir, 'transferencia', {});
@@ -140,14 +140,14 @@ test('texto de Jira apilado por issue: formato, fusión, re-corridas, títulos, 
   assert.match(md, /### Transferencia entre cuentas propias \(ABC-102\)/);
   assert.match(md, /Resultado: 1\/1 OK en el 1er intento/);
   assert.match(md, /❌ \d\d\/\d\d \d\d:\d\d → ✅ \d\d\/\d\d \d\d:\d\d/);
-  const f2 = await qach(dir, ['jira', 'ABC-101', '--fusionar', path.join(dir, '.qach/jira/ABC-101.fusionado.md')]);
+  const f2 = await qach(dir, ['jira', 'ABC-101', '--merge', path.join(dir, '.qach/jira/ABC-101.fusionado.md')]);
   assert.match(texto(f2), /1 reemplazadas · 0 agregadas · 1 sin tocar/);
   const fus2 = fs.readFileSync(path.join(dir, '.qach/jira/ABC-101.fusionado.md'), 'utf8');
   assert.match(fus2, /### Transferencia entre cuentas propias \(ABC-102\)/);
   assert.equal((fus2.match(/### Transferencia/g) ?? []).length, 1);
   assert.match(fus2, /Nota manual pegada debajo\./);
   // El comentario de una re-corrida lleva solo lo corrido desde la última vez
-  const com2 = await qach(dir, ['jira', 'ABC-101', '--comentario']);
+  const com2 = await qach(dir, ['jira', 'ABC-101', '--comment']);
   assert.match(texto(com2), /Comentario para ABC-101: 1 features \(los corridos desde la última vez\)/);
   assert.doesNotMatch(fs.readFileSync(path.join(dir, '.qach/jira/ABC-101.comentario.md'), 'utf8'), /### Alta de cliente/);
 
@@ -156,7 +156,7 @@ test('texto de Jira apilado por issue: formato, fusión, re-corridas, títulos, 
   const antes = new Date(Date.now() - 1000);
   execFileSync('node', [RUNNER, 'test/features/clientes/alta.feature'], { cwd: dir, env: { ...process.env, QACH_ALLURE_DIR: externo, FALSO_MS: '10', QACH_RUN: 'ext' } });
   const hora = `${String(antes.getHours()).padStart(2, '0')}:${String(antes.getMinutes()).padStart(2, '0')}`;
-  const imp = await qach(dir, ['importar', '--results', externo, '--since', hora, '--jira', 'ABC-101']);
+  const imp = await qach(dir, ['import', '--results', externo, '--since', hora, '--jira', 'ABC-101']);
   assert.equal(imp.codigo, EXIT.OK, texto(imp));
   assert.match(texto(imp), /test\/features\/clientes\/alta\.feature: 4\/4 OK/);
   assert.match(texto(imp), /Texto de ABC-101 actualizado/);
@@ -178,7 +178,7 @@ test('texto de Jira apilado por issue: formato, fusión, re-corridas, títulos, 
   assert.equal(gitStatus(dir), '');
 });
 
-test('desinstalación: conserva evidencia por defecto y con --todo no deja rastros', async () => {
+test('desinstalación: conserva evidencia por defecto y con --all no deja rastros', async () => {
   const dir = await preparar();
   await correr(dir, 'alta cliente', {});
   await esperarFin(dir);
@@ -187,7 +187,7 @@ test('desinstalación: conserva evidencia por defecto y con --todo no deja rastr
   assert.ok(fs.existsSync(path.join(dir, '.qach/runs')));
   assert.ok(!fs.existsSync(path.join(dir, '.qach/config.json')));
   assert.equal(gitStatus(dir), '');
-  const u2 = await qach(dir, ['uninstall', '--todo']);
+  const u2 = await qach(dir, ['uninstall', '--all']);
   assert.equal(u2.codigo, EXIT.OK);
   assert.ok(!fs.existsSync(path.join(dir, '.qach')));
   assert.doesNotMatch(fs.readFileSync(path.join(dir, '.git/info/exclude'), 'utf8'), /qach/);

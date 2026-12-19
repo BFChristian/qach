@@ -1,6 +1,6 @@
 // qach run "<feature>" --target <t> --app <v> --dry-run   → muestra el comando exacto y crea un plan
 // qach run --plan <id>                                     → lanza ese plan en segundo plano (solo con el sí del usuario)
-// qach run --reanudar                                      → vuelve a levantar el supervisor del lote activo
+// qach run --resume                                      → vuelve a levantar el supervisor del lote activo
 import path from 'node:path';
 import { contextoRepo } from '../config.js';
 import { buscarTests } from '../buscar.js';
@@ -73,9 +73,9 @@ async function prepararPlan(ctx, repo) {
   if (version) {
     const pedido = normalizar([...consultas, ...features, tags ?? ''].join(' '));
     const choque = [version.evitarPara ?? []].flat().find((p) => pedido.includes(normalizar(p)));
-    if (choque && !ctx.flags.forzar) {
+    if (choque && !ctx.flags.force) {
       throw errorPreguntar(
-        [`¿Otra versión con --app <versión>, o la forzamos con --forzar? Disponibles: ${Object.keys(config.app.versiones).join(', ')}`],
+        [`¿Otra versión con --app <versión>, o la forzamos con --force? Disponibles: ${Object.keys(config.app.versiones).join(', ')}`],
         `La versión ${app} está marcada para evitar en "${choque}"${version.nota ? `: ${version.nota}` : ''}.`,
       );
     }
@@ -85,7 +85,7 @@ async function prepararPlan(ctx, repo) {
   if (preguntas.length) throw errorPreguntar(preguntas, 'Antes de armar el plan necesito:');
 
   // 3. Presupuesto y fallas repetidas
-  chequearPresupuesto(repo, { features: features.length ? features : ['(tags)'], target, forzar: Boolean(ctx.flags.forzar) });
+  chequearPresupuesto(repo, { features: features.length ? features : ['(tags)'], target, forzar: Boolean(ctx.flags.force) });
 
   // 4. Plan con ids de corrida ya asignados (el comando mostrado es exactamente el que se lanza)
   const ahora = ctx.ahora();
@@ -97,7 +97,7 @@ async function prepararPlan(ctx, repo) {
     target,
     app,
     tags,
-    forzar: Boolean(ctx.flags.forzar),
+    forzar: Boolean(ctx.flags.force),
     huella: huella(repo, target, features),
     corridas: unidades.map((specs) => {
       const id = idCorto('r');
@@ -189,7 +189,7 @@ function reanudar(ctx, repo) {
 
 export default async function run(ctx) {
   const repo = contextoRepo(ctx.cwd);
-  if (ctx.flags.reanudar) return reanudar(ctx, repo);
+  if (ctx.flags.resume) return reanudar(ctx, repo);
   if (typeof ctx.flags.plan === 'string') return lanzarPlan(ctx, repo, ctx.flags.plan);
   if (!ctx.flags['dry-run']) {
     throw errorUso('Primero el dry-run: qach run "<feature>" --target <t> [--app <v>] --dry-run. Con el sí del usuario: qach run --plan <id>.');

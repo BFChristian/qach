@@ -23,8 +23,8 @@ export function chequearPresupuesto(repo, { features, target, forzar = false }) 
     const firma = JSON.stringify(ultimas[0].firmas);
     if (ultimas.every((h) => JSON.stringify(h.firmas) === firma)) {
       throw new QachError(EXIT.PRESUPUESTO, `FRENO: ${f} falló ${n} veces seguidas en ${target} con la misma falla (${ultimas.at(-1).causas?.join('; ') || 'misma firma'}).`, [
-        'No vuelvas a correr: diagnosticá primero (qach logs --failed, qach-ejecutar).',
-        'Solo si el usuario lo pide explícitamente: agregar --forzar.',
+        'No vuelvas a correr: diagnosticá primero (qach logs --failed, qach-runner).',
+        'Solo si el usuario lo pide explícitamente: agregar --force.',
       ]);
     }
   }

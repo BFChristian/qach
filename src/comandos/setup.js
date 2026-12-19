@@ -1,4 +1,4 @@
-// qach setup [--claude] [--quitar]: instala o actualiza agentes y skills en el perfil del usuario.
+// qach setup [--claude] [--remove]: instala o actualiza agentes y skills en el perfil del usuario.
 // Nunca toca repos, ni el mcp.json de VS Code (solo lo lee para detectar el MCP de Jira).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -80,7 +80,7 @@ function valoresMcp(mcp, variante) {
     };
   }
   const pegar = 'pedí con `PREGUNTA:` que el usuario pegue la historia (descripción y criterios) y los textos o links de la documentación.';
-  const markdown = 'entregá el texto como bloque markdown y usá `--copiar` para dejarlo en el portapapeles.';
+  const markdown = 'entregá el texto como bloque markdown y usá `--copy` para dejarlo en el portapapeles.';
   return {
     mcp: null,
     toolsJira: [],
@@ -125,12 +125,12 @@ export default async function setup(ctx) {
   const humo = RESTOS_HUMO(p).filter(existe);
   for (const r of humo) borrar(r);
 
-  if (ctx.flags.quitar) {
+  if (ctx.flags.remove) {
     const n = quitarInstalado(previo);
     borrar(p.manifiesto);
     return {
       codigo: EXIT.OK,
-      lineas: [n || humo.length ? `qach quitado del perfil (${n} elementos${humo.length ? ` + ${humo.length} restos de la prueba de humo` : ''}).` : 'qach no estaba instalado en el perfil.', 'Los .qach/ de cada repo quedan; para borrarlos: qach uninstall --todo en cada repo.'],
+      lineas: [n || humo.length ? `qach quitado del perfil (${n} elementos${humo.length ? ` + ${humo.length} restos de la prueba de humo` : ''}).` : 'qach no estaba instalado en el perfil.', 'Los .qach/ de cada repo quedan; para borrarlos: qach uninstall --all en cada repo.'],
     };
   }
 
@@ -183,8 +183,8 @@ export default async function setup(ctx) {
     ...(claude
       ? [
           mcpClaude
-            ? `Jira en Claude Code: MCP "${mcpClaude.servidor}" detectado → qach-jira y qach-analizar quedan con una lista cerrada de tools.`
-            : 'Jira en Claude Code: sin MCP en la config → qach-jira y qach-analizar usan el conector de Atlassian de claude.ai si lo tenés (sin poder editar archivos); si no, markdown.',
+            ? `Jira en Claude Code: MCP "${mcpClaude.servidor}" detectado → qach-jira y qach-analyst quedan con una lista cerrada de tools.`
+            : 'Jira en Claude Code: sin MCP en la config → qach-jira y qach-analyst usan el conector de Atlassian de claude.ai si lo tenés (sin poder editar archivos); si no, markdown.',
         ]
       : []),
     `Los agentes llaman al CLI como: ${v.qach}${v.qach === 'qach' ? '' : '  (para acortarlo: npm link desde el kit y qach setup de nuevo)'}`,

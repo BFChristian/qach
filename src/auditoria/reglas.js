@@ -1,4 +1,4 @@
-// Reglas determinísticas sobre el código de tests. Las usan `validar --changed` (solo cambios) y `auditar` (todo o --since).
+// Reglas determinísticas sobre el código de tests. Las usan `validate --changed` (solo cambios) y `audit` (todo o --since).
 import path from 'node:path';
 import { leerTexto, existe } from '../util/fs.js';
 import { cargarFeatures, variantes, parsearFeature } from '../gherkin.js';

@@ -7,7 +7,7 @@ export const PLANTILLAS = {
   historia: { kit: 'skills/qach-jira/plantillas/historia.md', desc: 'Historia de automatización' },
   'test-set': { kit: 'skills/qach-jira/plantillas/test-set.md', desc: 'Test set' },
   'test-case': { kit: 'skills/qach-jira/plantillas/test-case.md', desc: 'Test case' },
-  'test-plan': { kit: 'skills/qach-jira/plantillas/test-plan.md', desc: 'Test plan de regresión (la completa qach regresion con {{campos}})' },
+  'test-plan': { kit: 'skills/qach-jira/plantillas/test-plan.md', desc: 'Test plan de regresión (la completa qach regression con {{campos}})' },
 };
 
 export const rutaPlantillaRepo = (repo, nombre) => path.join(repo.rutas.plantillas, `${nombre}.md`);
