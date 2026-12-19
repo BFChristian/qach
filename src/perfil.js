@@ -58,6 +58,8 @@ function carpetasVscode(env) {
 export const detectarMcpJira = (env, cwd) => detectarMcpVscode(env, cwd, servidorAtlassian, env.QACH_MCP_JIRA);
 // El de BrowserStack: qach-runner lo usa solo para el link de la sesión de cada falla.
 export const detectarMcpBs = (env, cwd) => detectarMcpVscode(env, cwd, servidorBs, env.QACH_MCP_BS);
+// El de Postman: qach-analyst lo usa solo para encontrar en qué colección está un endpoint (nombres e ids).
+export const detectarMcpPostman = (env, cwd) => detectarMcpVscode(env, cwd, servidorPostman, env.QACH_MCP_POSTMAN);
 
 function detectarMcpVscode(env, cwd, buscar, forzado) {
   if (forzado === 'no') return null;
@@ -81,6 +83,7 @@ function detectarMcpVscode(env, cwd, buscar, forzado) {
 const servidorPor = (re) => (servidores) => Object.entries(servidores ?? {}).find(([nombre, def]) => re.test(nombre) || re.test(JSON.stringify(def ?? {})))?.[0] ?? null;
 const servidorAtlassian = servidorPor(/atlassian|jira/i);
 const servidorBs = servidorPor(/browserstack/i);
+const servidorPostman = servidorPor(/postman/i);
 
 function rutaComparable(p) {
   let r;
@@ -98,6 +101,7 @@ function rutaComparable(p) {
 // Los conectores de claude.ai no figuran en ningún archivo: no se pueden detectar.
 export const detectarMcpJiraClaude = (env, cwd) => detectarMcpClaude(env, cwd, servidorAtlassian, env.QACH_MCP_JIRA);
 export const detectarMcpBsClaude = (env, cwd) => detectarMcpClaude(env, cwd, servidorBs, env.QACH_MCP_BS);
+export const detectarMcpPostmanClaude = (env, cwd) => detectarMcpClaude(env, cwd, servidorPostman, env.QACH_MCP_POSTMAN);
 
 function detectarMcpClaude(env, cwd, buscar, forzado) {
   if (forzado === 'no') return null;
@@ -139,6 +143,8 @@ export const TOOLS_JIRA = [
 ];
 // BrowserStack: solo listar las sesiones de un build, para dar el link de la sesión de cada falla.
 export const TOOLS_BS = ['listSessions'];
+// Postman: solo buscar y listar (nombres e ids). La colección la baja qach query import, sin pasar por el modelo.
+export const TOOLS_POSTMAN = ['searchPostmanElements', 'getWorkspaces', 'getCollections'];
 export const TOOLS_ANALIZAR = [
   'getAccessibleAtlassianResources',
   'getJiraIssue',

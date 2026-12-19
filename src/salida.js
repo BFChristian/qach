@@ -16,7 +16,7 @@ export class QachError extends Error {
   }
 }
 
-export const errorUso = (mensaje) => new QachError(EXIT.USO, mensaje);
+export const errorUso = (mensaje, lineas = []) => new QachError(EXIT.USO, mensaje, lineas);
 
 export const errorPreguntar = (preguntas, mensaje = 'Falta información') =>
   new QachError(EXIT.PREGUNTAR, mensaje, preguntas.map((p) => `PREGUNTA: ${p}`));

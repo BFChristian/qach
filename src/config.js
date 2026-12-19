@@ -48,7 +48,7 @@ export const DEFAULTS = Object.freeze({
   allure: { comando: null },
   validar: { comandos: [] },
   pr: { base: null }, // rama base de los PR (ej. origin/develop); sin valor, la de origin/HEAD
-  consultas: { colecciones: [] }, // colecciones .http de ~/.config/qach/consultas/ que usa este repo (vacío: todas)
+  consultas: { colecciones: [], ambiente: null }, // colecciones .http de ~/.config/qach/consultas/ que usa este repo (vacío: todas) y su ambiente por defecto (<nombre>.env)
   wdio: { estiloImport: null },
   hooks: { usuarios: '.qach/hooks/usuarios.mjs' },
   protegidos: ['.env', '.env.*'], // archivos que qach nunca modifica (validar --changed los marca como error)

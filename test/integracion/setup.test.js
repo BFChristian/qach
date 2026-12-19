@@ -216,6 +216,33 @@ test('setup con el MCP de BrowserStack: qach-runner solo con listSessions; sin �
   assert.match(claude2, /If the session has BrowserStack tools from a connector/);
 });
 
+test('setup con el MCP de Postman: qach-analyst solo busca y lista; sin él, query import --postman', async () => {
+  const home = homeTemporal();
+  const vscode = path.join(home, 'vscode');
+  fs.mkdirSync(vscode, { recursive: true });
+  fs.writeFileSync(
+    path.join(vscode, 'mcp.json'),
+    JSON.stringify({ servers: { atlassian: { type: 'http', url: 'https://mcp.atlassian.com/v1/mcp' }, postman: { type: 'stdio', command: 'npx', args: ['-y', '@postman/postman-mcp-server'], envFile: '${userHome}/.config/qach/consultas/.env' } } }),
+  );
+  const dir = repoTemporal('generico');
+  fs.writeFileSync(path.join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { rovo: { command: 'npx', args: ['-y', 'mcp-remote', 'https://mcp.atlassian.com/v2/mcp'] }, pm: { command: 'npx', args: ['-y', '@postman/postman-mcp-server'] } } }));
+  const env = { QACH_HOME: home, QACH_VSCODE_USER: vscode, QACH_CMD: 'qach' };
+  const r = await qach(dir, ['setup', '--claude'], { env });
+  assert.equal(r.codigo, EXIT.OK, texto(r));
+  assert.match(texto(r), /Postman: MCP "postman" detectado → qach-analyst busca en qué colección está un endpoint/);
+  const copilot = leer(home, '.copilot/agents/qach-analyst.agent.md');
+  assert.match(copilot, /tools: \[[^\n]*'atlassian\/getConfluencePage', 'postman\/searchPostmanElements', 'postman\/getWorkspaces', 'postman\/getCollections'\]/);
+  assert.match(copilot, /Postman through MCP \(`postman`\): only to find which collection[\s\S]*`qach query import --postman "<collection>"`/);
+  assert.doesNotMatch(copilot, /postman\/getCollection'|\{\{/);
+  assert.doesNotMatch(leer(home, '.copilot/agents/qach.agent.md'), /postman\//);
+  assert.match(leer(home, '.claude/agents/qach-analyst.md'), /\ntools: Read, Bash, Skill, mcp__rovo__[^\n]*, mcp__pm__searchPostmanElements, mcp__pm__getWorkspaces, mcp__pm__getCollections\n/);
+  assert.equal(JSON.parse(leer(home, '.config/qach/instalado.json')).mcpPostmanClaude, 'pm');
+
+  const home2 = homeTemporal();
+  await qach(repoTemporal('generico'), ['setup'], { env: { QACH_HOME: home2, QACH_VSCODE_USER: path.join(home2, 'nada'), QACH_CMD: 'qach' } });
+  assert.match(leer(home2, '.copilot/agents/qach-analyst.agent.md'), /No Postman MCP: `qach query import --postman` lists the collections by name/);
+});
+
 test('setup sin qach en el PATH: una sola nota por agente con el comando real', async () => {
   const home = homeTemporal();
   const env = { QACH_HOME: home, QACH_VSCODE_USER: path.join(home, 'nada'), QACH_CMD: 'node "/kit/bin/qach.js"' };

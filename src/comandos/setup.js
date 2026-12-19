@@ -3,7 +3,7 @@
 // Nunca toca repos, ni el mcp.json de VS Code (solo lo lee para detectar el MCP de Jira).
 import fs from 'node:fs';
 import path from 'node:path';
-import { rutasPerfil, cargarModelos, detectarMcpJira, detectarMcpJiraClaude, detectarMcpBs, detectarMcpBsClaude, toolClaude, TOOLS_JIRA, TOOLS_ANALIZAR, TOOLS_BS, comandoQach, versionKit } from '../perfil.js';
+import { rutasPerfil, cargarModelos, detectarMcpJira, detectarMcpJiraClaude, detectarMcpBs, detectarMcpBsClaude, detectarMcpPostman, detectarMcpPostmanClaude, toolClaude, TOOLS_JIRA, TOOLS_ANALIZAR, TOOLS_BS, TOOLS_POSTMAN, comandoQach, versionKit } from '../perfil.js';
 import { leerJson, escribirJson, escribirTexto, borrar, existe, asegurarDir } from '../util/fs.js';
 import { EXIT } from '../salida.js';
 
@@ -29,9 +29,10 @@ function reemplazos(texto, v) {
   const t = texto
     .replace(/\{\{modelo:(\w+)\}\}/g, (_, n) => listaYaml(v.modelos.niveles[n] ?? []))
     .replace(/\{\{tools:jira\}\}/g, listaYaml(['read', 'execute', ...v.toolsJira]))
-    .replace(/\{\{tools:analizar\}\}/g, listaYaml(['read', 'execute', ...v.toolsAnalizar]))
+    .replace(/\{\{tools:analizar\}\}/g, listaYaml(['read', 'execute', ...v.toolsAnalizar, ...v.toolsPostman]))
     .replace(/\{\{tools:runner\}\}/g, listaYaml(['read', 'execute', ...v.toolsBs]))
     .replace(/\{\{bs:mcp\}\}/g, v.textoBs)
+    .replace(/\{\{postman:mcp\}\}/g, v.textoPostman)
     .replace(/\{\{jira:mcp\}\}/g, v.textoMcp)
     .replace(/\{\{analizar:mcp\}\}/g, v.textoMcpAnalizar)
     .replaceAll('{{idioma}}', IDIOMAS[v.idioma])
@@ -57,7 +58,7 @@ function aClaude(plantilla, v, { comoSkill }) {
       if (conMcp) {
         // Con el MCP en la config de Claude Code: lista cerrada con sus tools. Sin él (o con un conector de claude.ai,
         // que no se puede detectar) heredan las herramientas de la sesión, menos las que editan archivos.
-        const [hay, mcp] = conMcp === 'runner' ? [v.bs, v.toolsBs] : [v.mcp, conMcp === 'jira' ? v.toolsJira : v.toolsAnalizar];
+        const [hay, mcp] = conMcp === 'runner' ? [v.bs, v.toolsBs] : [v.mcp, conMcp === 'jira' ? v.toolsJira : [...v.toolsAnalizar, ...v.toolsPostman]];
         salida.push(hay ? `tools: Read, Bash, Skill, ${mcp.join(', ')}` : 'disallowedTools: Edit, Write, NotebookEdit');
       } else {
         const alias = [...l.matchAll(/'([^']+)'/g)].map((x) => x[1]);
@@ -118,6 +119,21 @@ function valoresBs(bs, variante) {
   };
 }
 
+// Postman: qach-analyst busca en qué colección está un endpoint; la colección la baja qach query import (sin pasar por el modelo).
+function valoresPostman(pm, variante) {
+  const claude = variante === 'claude';
+  const uso =
+    'only to find which collection or workspace has an endpoint (`searchPostmanElements`, `getWorkspaces`, `getCollections`: names and ids). Never read a collection or an environment through it: propose `{{QACH}} query import --postman "<collection>"`, which downloads it without passing it through you.';
+  if (pm) return { pm, toolsPostman: TOOLS_POSTMAN.map((t) => (claude ? toolClaude(pm.servidor, t) : `${pm.servidor}/${t}`)), textoPostman: `Postman through MCP (\`${pm.servidor}\`): ${uso}` };
+  return {
+    pm: null,
+    toolsPostman: [],
+    textoPostman: claude
+      ? `No Postman MCP in the Claude Code config. If the session has Postman tools from a connector, use them ${uso} Otherwise \`{{QACH}} query import --postman\` lists the collections (it needs POSTMAN_API_KEY in the queries .env).`
+      : 'No Postman MCP: `{{QACH}} query import --postman` lists the collections by name (it needs POSTMAN_API_KEY in the queries .env).',
+  };
+}
+
 function copiarSkill(origen, destino, v, escritos) {
   borrar(destino);
   for (const ent of fs.readdirSync(origen, { withFileTypes: true })) {
@@ -166,10 +182,12 @@ export default async function setup(ctx) {
   const idioma = pedido ?? (IDIOMAS[previo?.idioma] ? previo.idioma : 'es');
   const base = { modelos: cargarModelos(kit, ctx.env), qach: comandoQach(kit, ctx.env), idioma };
   const bs = detectarMcpBs(ctx.env, ctx.cwd);
-  const v = { ...base, ...valoresMcp(mcp, 'copilot'), ...valoresBs(bs, 'copilot') };
+  const pm = detectarMcpPostman(ctx.env, ctx.cwd);
+  const v = { ...base, ...valoresMcp(mcp, 'copilot'), ...valoresBs(bs, 'copilot'), ...valoresPostman(pm, 'copilot') };
   const mcpClaude = claude ? detectarMcpJiraClaude(ctx.env, ctx.cwd) : null;
   const bsClaude = claude ? detectarMcpBsClaude(ctx.env, ctx.cwd) : null;
-  const vClaude = { ...base, ...valoresMcp(mcpClaude, 'claude'), ...valoresBs(bsClaude, 'claude') };
+  const pmClaude = claude ? detectarMcpPostmanClaude(ctx.env, ctx.cwd) : null;
+  const vClaude = { ...base, ...valoresMcp(mcpClaude, 'claude'), ...valoresBs(bsClaude, 'claude'), ...valoresPostman(pmClaude, 'claude') };
   const plantillas = fs.readdirSync(path.join(kit, 'plantillas', 'copilot')).filter((f) => f.endsWith('.agent.md')).sort();
   const skills = fs.readdirSync(path.join(kit, 'skills'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
   const archivos = [];
@@ -202,7 +220,7 @@ export default async function setup(ctx) {
   }
   const quitados = quitarInstalado(previo, new Set([...archivos, ...carpetas]));
   asegurarDir(p.config);
-  escribirJson(p.manifiesto, { version: versionKit(kit), fecha: ctx.ahora().toISOString(), claude, idioma, qach: v.qach, mcpJira: mcp?.servidor ?? null, mcpJiraClaude: mcpClaude?.servidor ?? null, mcpBs: bs?.servidor ?? null, mcpBsClaude: bsClaude?.servidor ?? null, archivos, carpetas });
+  escribirJson(p.manifiesto, { version: versionKit(kit), fecha: ctx.ahora().toISOString(), claude, idioma, qach: v.qach, mcpJira: mcp?.servidor ?? null, mcpJiraClaude: mcpClaude?.servidor ?? null, mcpBs: bs?.servidor ?? null, mcpBsClaude: bsClaude?.servidor ?? null, mcpPostman: pm?.servidor ?? null, mcpPostmanClaude: pmClaude?.servidor ?? null, archivos, carpetas });
 
   const m = v.modelos;
   const lineas = [
@@ -211,6 +229,7 @@ export default async function setup(ctx) {
     `Los agentes te hablan en ${NOMBRE_IDIOMA[idioma]} (para cambiarlo: qach setup --lang ${idioma === 'es' ? 'en' : 'es'}).`,
     mcp ? `Jira: MCP "${mcp.servidor}" detectado → qach-jira puede leer y, con tu sí, escribir.` : 'Jira: sin MCP detectado → qach-jira entrega markdown y lo copia al portapapeles.',
     ...(bs || bsClaude ? [`BrowserStack: MCP "${(bs ?? bsClaude).servidor}" detectado → qach-runner trae el link de la sesión de cada falla.`] : []),
+    ...(pm || pmClaude ? [`Postman: MCP "${(pm ?? pmClaude).servidor}" detectado → qach-analyst busca en qué colección está un endpoint (solo nombres).`] : []),
     ...(claude
       ? [
           mcpClaude

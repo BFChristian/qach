@@ -112,11 +112,38 @@ Para un problema difícil, elegí un modelo fuerte en el selector solo para ese 
 - la frecuencia, también entre corridas con la misma versión.
 
 ## Consultas de datos (solo lectura)
-Las consultas que usás para mirar el estado de los datos de prueba (un usuario, sus cuentas, un flag) viven en tu perfil, fuera de todo repo, porque son de tu proyecto y no del kit:
-- `~/.config/qach/consultas/<colección>.http`: el formato de REST Client de VS Code, así también las podés correr a mano.
-- `~/.config/qach/consultas/.env`: hosts y credenciales.
-- `consultas.colecciones` en la config del repo dice cuáles usa ese repo (sin valor, todas).
+Las consultas que usás para mirar el estado de los datos de prueba (un usuario, sus cuentas, un flag) viven en tu perfil, fuera de todo repo, porque son de tu proyecto y no del kit. Hay un archivo por servicio y se van sumando:
 
+```
+~/.config/qach/consultas/
+├── .env               hosts y credenciales (qach nunca los muestra)
+├── int.env, uat.env   valores por ambiente: qach query <nombre> --env uat
+├── pedidos.http       vino de Postman
+├── avisos.http        vino de un Swagger
+└── datos.http         escrito a mano
+```
+
+- Cada `.http` usa el formato de REST Client de VS Code, así también lo podés correr a mano. Arranca con la ficha del servicio: qué hace, de dónde salió (`# origen:`) y el link a su documentación (`# docs:`).
+- `consultas.colecciones` en la config del repo dice cuáles usa ese repo (sin valor, todas), y `consultas.ambiente`, el ambiente por defecto.
+
+### Sumar un servicio
+| Tenés | Comando |
+|---|---|
+| Un Swagger u OpenAPI en JSON | `qach query import https://<servicio>/v3/api-docs --as avisos` |
+| Una colección exportada de Postman (y su environment) | `qach query import pedidos.postman_collection.json --environment uat.postman_environment.json` |
+| La colección en tu Postman | `qach query import --postman "Pedidos" --postman-env "UAT"` (sin nombre, lista lo que hay) |
+| Endpoints sueltos | `qach query add avisos estado "GET https://<host>/v1/avisos/{id}" --fields "id, estado"`, uno por endpoint |
+
+- Importa solo `GET` y `HEAD`: lo que crea o cambia datos queda fuera y sigue en tu herramienta.
+- Los hosts escritos en la URL y las credenciales (auth de la colección, headers como `Authorization` o `x-api-key`) van al `.env`; el `.http` queda solo con variables. Nunca pisa un valor que ya tenés en el `.env`.
+- Los parámetros de ruta (`:id` en Postman, `{id}` en el Swagger) pasan a ser parámetros de la consulta.
+- `# campos:` sale de las respuestas de ejemplo de Postman o del esquema de la respuesta 200 del Swagger (solo nombres de claves). Para cambiarlo: `qach query fields <nombre> "id, estado, cuentas[].tipo"`.
+- `qach query sync [<servicio>]` vuelve a leer el origen (la colección de Postman, el archivo o la URL del Swagger). Actualiza lo importado y conserva lo que agregaste a mano (los pedidos sin `# fuente:`) y tus `# campos:`.
+- Postman en la nube necesita una API key: la creás en Postman (Settings → API keys) y la guardás vos en el `.env` de las consultas como `POSTMAN_API_KEY=…`. De un environment, Postman comparte solo el valor inicial: lo que tenés únicamente como valor actual llega vacío y qach te dice qué claves completar.
+- Los scripts de Postman no se corren. Si un token sale de un login con script, lo pegás en el `.env` cuando vence.
+- Solo JSON: para un Swagger en YAML, usá su versión JSON (en Spring, `/v3/api-docs`).
+
+### Usarlas
 ```http
 ### usuario
 # descripcion: Estado y cuentas de un usuario por documento
@@ -129,9 +156,26 @@ Authorization: Bearer {{$dotenv USUARIOS_TOKEN}}
 # comando: node ~/herramientas/datos/cli.js show {{documento}} --json
 ```
 
-- Solo `GET` (o un `# comando:` que marcás vos como de solo lectura): lo que crea o cambia datos sigue en tu herramienta.
-- El agente ve una línea por consulta (`qach query --list`) y el resultado recortado a los `# campos:`. Nunca ve la URL, los headers ni el `.env`, y cualquier valor del `.env` que aparezca en una respuesta sale como `***`.
+- Solo `GET` (o un `# comando:` que marcás vos como de solo lectura).
+- El agente ve una línea por consulta, agrupada por servicio (`qach query --list`; con texto filtra, por ejemplo `qach query --list impuestos`), y el resultado recortado a los `# campos:`. Nunca ve la URL, los headers ni el `.env`, y cualquier valor del `.env` que aparezca en una respuesta sale como `***`.
 - Las variables que no están en el archivo ni en el `.env` son los parámetros: `qach query usuario 123` o `qach query usuario documento=123`.
+- `Authorization: Basic usuario:clave` se manda codificado, como en REST Client.
+
+### El MCP de Postman (opcional)
+Sirve para que qach-analyst encuentre en qué colección está un endpoint: `qach setup` lo detecta por el nombre `postman` y le da solo las tools de buscar y listar. La colección la baja `qach query import`, sin pasar por el modelo. Si el conector de claude.ai no está disponible, Postman publica un servidor que corre en local con la misma API key. En el `mcp.json` de tu perfil de VS Code (qach no lo crea ni lo edita):
+```json
+{
+  "servers": {
+    "postman": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@postman/postman-mcp-server"],
+      "envFile": "${userHome}/.config/qach/consultas/.env"
+    }
+  }
+}
+```
+Con `envFile` lee `POSTMAN_API_KEY` del mismo `.env` que qach, sin escribirla en el archivo. Después, `qach setup`.
 
 ## Jira
 `qach jira ABC-101` asocia el lote al issue. Desde ese momento, cada corrida regenera `.qach/jira/ABC-101.md`, que contiene:
@@ -191,7 +235,7 @@ Al arrancar el sprint ("arranca la regresión"):
 | `status` · `map` · `knowledge` | Estado, mapa del repo y conocimiento |
 | `find` · `coverage [--summary]` | Buscar features, cobertura existente por paso y % automatizado por test set |
 | `screen <xml> [--page]` | Pantalla de Appium Inspector contra un page object |
-| `query [--list]` | Consultas de datos de solo lectura, desde tu colección fuera del repo |
+| `query [--list [texto]]` · `query import` · `query add` · `query sync` · `query fields` | Consultas de datos de solo lectura desde tus colecciones fuera del repo; suma servicios desde Postman, un Swagger o endpoints sueltos |
 | `run --dry-run` · `run --plan` · `cancel` | Corridas |
 | `report [--app <versión>]` · `logs` · `screenshots` · `verdict` · `import` | Resultados y veredictos |
 | `validate --changed` · `audit [--since]` | Calidad del código de tests |

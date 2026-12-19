@@ -151,9 +151,9 @@ Content-Type: application/json
   try {
     let r = await qach(dir, ['query', '--list'], { env });
     let t = texto(r);
-    assert.match(t, /usuario <documento> · Estado del usuario por documento \[demo\]/);
-    assert.match(t, /local <documento> · Herramienta propia de solo lectura \[demo\]/);
-    assert.match(t, /ajena · GET \[otro\]/);
+    assert.match(t, /\[demo\]\n {2}usuario <documento> · Estado del usuario por documento\n/);
+    assert.match(t, / {2}local <documento> · Herramienta propia de solo lectura\n/);
+    assert.match(t, /\[otro\]\n {2}ajena · GET/);
     assert.doesNotMatch(t, /127\.0\.0\.1|tok-de-prueba|Authorization/);
 
     await qach(dir, ['config', 'set', 'consultas.colecciones', '["demo"]'], { env });

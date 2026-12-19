@@ -28,13 +28,14 @@ VS Code (Copilot)                         Perfil del usuario              Repo d
 | `entorno.js` | Versión de la app desde el `.env` (solo la variable de la app), ambientes de `.qach/ambientes/` y nombres de claves contra `.env.example` (`doctor`) |
 | `reporte.js` | Reporte del lote, fallas por versión en todos los lotes (`report --app`) y Allure combinado (`--single-file`) |
 | `pantalla.js` · `comandos/screen.js` | XML de Appium Inspector (Android e iOS) contra los selectores de un page object: siguen, faltan, nuevos y sin comparar |
-| `consultas.js` · `comandos/query.js` | Colecciones `.http` del perfil: parámetros, `GET` o comando de solo lectura, campos pedidos y secretos tapados |
+| `consultas.js` · `comandos/query.js` | Colecciones `.http` del perfil, una por servicio con su ficha: parámetros, ambientes (`<nombre>.env`), `GET` o comando de solo lectura, campos pedidos y secretos tapados; `add`, `fields` y el guardado que conserva lo hecho a mano |
+| `importar.js` | Postman (archivo o API, colecciones y environments) y Swagger/OpenAPI en JSON → colección `.http`: solo `GET`, hosts y credenciales al `.env`, campos sugeridos desde ejemplos o esquemas |
 | `comandos/pr.js` | Chequeos de la rama (base, upstream, submódulos, sin commitear) y borrador del PR con la plantilla del equipo |
 | `comandos/todo.js` | Pendientes del usuario (`.qach/pendientes.json`), visibles en `status` |
 | `veredictos.js` · `comandos/verdict.js` | Veredicto de una falla (`veredictos.json` en la carpeta de la corrida): reporte, Jira y freno |
 | `jira/` | Apilado por issue, render del texto y fusión con la descripción existente |
 | `auditoria/reglas.js` | Reglas compartidas por `validate --changed` y `audit` |
-| `perfil.js` · `comandos/setup.js` | Instalación en el perfil, modelos y detección del MCP de Atlassian |
+| `perfil.js` · `comandos/setup.js` | Instalación en el perfil, modelos y detección de los MCP de Atlassian, BrowserStack y Postman |
 | `plantillas.js` | Plantillas del equipo (`.qach/plantillas/`) con fallback a las del kit |
 | `comandos/cases.js` | Semántica de nombres (patrón → regex), registro historia → test set → casos y gate "sin casos no se automatiza" |
 | `comandos/analysis.js` | Análisis de historias guardado para reutilizar |
