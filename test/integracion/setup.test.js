@@ -87,7 +87,7 @@ test('setup: agentes y skills en el perfil, modelos, MCP de Jira, variante Claud
   const explorar = leer(home, '.claude/agents/qach-explorer.md');
   assert.match(explorar, /^---\nname: qach-explorer\n/);
   assert.match(explorar, /\nmodel: haiku\n/);
-  assert.match(explorar, /\ntools: Read, Grep, Glob, Bash\n/);
+  assert.match(explorar, /\ntools: Read, Grep, Glob, Bash, Skill\n/);
   assert.doesNotMatch(explorar, /user-invocable|model-policy|\{\{/);
   assert.match(leer(home, '.claude/agents/qach-implementer.md'), /\nmodel: sonnet\n/);
   // El MCP de VS Code no cuenta para Claude Code: sin MCP en su config, heredan la sesión (un conector de claude.ai) sin editar archivos
@@ -139,11 +139,11 @@ test('setup --claude con el MCP de Atlassian en la config de Claude Code: lista 
   assert.match(texto(r), /Jira: sin MCP detectado/);
   assert.match(texto(r), /Jira en Claude Code: MCP "atlassian jira" detectado/);
   const jira = leer(home, '.claude/agents/qach-jira.md');
-  assert.match(jira, /\ntools: Read, Bash, mcp__atlassian_jira__getAccessibleAtlassianResources, mcp__atlassian_jira__getJiraIssue, mcp__atlassian_jira__atlassianUserInfo, mcp__atlassian_jira__editJiraIssue, /);
+  assert.match(jira, /\ntools: Read, Bash, Skill, mcp__atlassian_jira__getAccessibleAtlassianResources, mcp__atlassian_jira__getJiraIssue, mcp__atlassian_jira__atlassianUserInfo, mcp__atlassian_jira__editJiraIssue, /);
   assert.doesNotMatch(jira, /disallowedTools/);
   assert.match(jira, /Jira through MCP \(`atlassian jira`\)/);
   const analizar = leer(home, '.claude/agents/qach-analyst.md');
-  assert.match(analizar, /\ntools: Read, Bash, mcp__atlassian_jira__getAccessibleAtlassianResources, mcp__atlassian_jira__getJiraIssue, mcp__atlassian_jira__searchJiraIssuesUsingJql, mcp__atlassian_jira__getJiraIssueRemoteIssueLinks, mcp__atlassian_jira__searchConfluenceUsingCql, mcp__atlassian_jira__getConfluencePage\n/);
+  assert.match(analizar, /\ntools: Read, Bash, Skill, mcp__atlassian_jira__getAccessibleAtlassianResources, mcp__atlassian_jira__getJiraIssue, mcp__atlassian_jira__searchJiraIssuesUsingJql, mcp__atlassian_jira__getJiraIssueRemoteIssueLinks, mcp__atlassian_jira__searchConfluenceUsingCql, mcp__atlassian_jira__getConfluencePage\n/);
   assert.doesNotMatch(analizar, /editJiraIssue|createJiraIssue/);
   // La variante Copilot no cambia: sigue sin MCP
   assert.match(leer(home, '.copilot/agents/qach-jira.agent.md'), /tools: \['read', 'execute'\]/);

@@ -4,6 +4,7 @@ import { detectar, preguntasPendientes, preguntasOpcionales, textoAllure } from 
 import { existe, asegurarDir, leerTexto, escribirTexto, escribirJson, rel } from '../util/fs.js';
 import { agregarExclusiones } from '../util/git.js';
 import { EXIT } from '../salida.js';
+import { versionPorDefecto, textoVersion } from '../entorno.js';
 
 export const EXCLUSIONES = ['.qach/', '.qach-*'];
 
@@ -83,12 +84,17 @@ export default async function install(ctx) {
   if (agregarExclusiones(repo.raiz, EXCLUSIONES)) cambios.push('agregado .qach/ a .git/info/exclude');
 
   const c = repo.config;
+  const version = versionPorDefecto(repo);
   const targets = Object.entries(c.targets).map(([n, t]) => `${n}(${t.paralelo ?? 1})${n === c.targetDefault ? '*' : ''}`);
   const lineas = [
     `Stack: ${c.stack} · plataforma: ${c.plataforma}`,
-    `Targets: ${targets.join(' · ') || '(ninguno)'}${c.app.requerida ? ` · app: ${c.app.variable ?? '?'} = ${c.app.default ?? '?'}` : ''}`,
+    `Targets: ${targets.join(' · ') || '(ninguno)'}${c.app.requerida ? ` · app: ${c.app.variable ?? '?'} = ${version ? `${textoVersion(version)} (${version.origen})` : '?'}` : ''}`,
+    ...Object.entries(c.targets)
+      .filter(([, t]) => t.tags || t.variables)
+      .map(([n, t]) => `  ${n}: ${[t.tags ? `tags ${t.tags}` : null, ...Object.entries(t.variables ?? {}).map(([k, v]) => `${k}=${v}`)].filter(Boolean).join(' · ')} (en cada corrida)`),
     `Features: ${c.rutas.features.join(', ') || '-'} · Steps: ${c.rutas.steps.join(', ') || '-'}${c.rutas.tests.length ? ` · Tests: ${c.rutas.tests.join(', ')}` : ''}`,
     `Page objects: ${c.rutas.pageObjects.join(', ') || '-'} · Allure: ${textoAllure(c.allure)}`,
+    ...det.notas.map((x) => `· ${x}`),
     ...(cambios.length ? cambios.map((x) => `+ ${x}`) : ['Sin cambios: qach ya estaba instalado y al día.']),
   ];
   // Opcionales (Jira, casos, regresión): se ofrecen una sola vez; después las pide cada función al usarse.
@@ -98,7 +104,7 @@ export default async function install(ctx) {
   const lineasOpcionales = opcionales.length
     ? ['Opcional (Jira, casos y regresión; se puede contestar ahora o cuando se use cada función):', ...opcionales.map((p) => `PREGUNTA (opcional): ${p}`)]
     : [];
-  const preguntas = preguntasPendientes(c);
+  const preguntas = preguntasPendientes(c, { hayVersion: Boolean(version) });
   if (preguntas.length) {
     lineas.push('Faltan datos (preguntalos una sola vez y guardalos):', ...preguntas.map((p) => `PREGUNTA: ${p}`), ...lineasOpcionales);
     return { codigo: EXIT.PREGUNTAR, lineas, completo: true };

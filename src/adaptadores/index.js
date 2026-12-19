@@ -9,8 +9,9 @@ import * as playwright from './playwright.js';
 
 // Variables que viajan solo en el proceso hijo de cada corrida (nunca en .env).
 // QACH_BUILD es una etiqueta interna de la corrida: qach no la usa como nombre visible en BrowserStack.
-export function variablesCorrida({ config, app, allureDir, build, runId, logsDir }) {
-  const env = { QACH_RUN: runId, QACH_ALLURE_DIR: allureDir, QACH_BUILD: build, QACH_LOGS_DIR: logsDir };
+// Encima de las variables del target y del ambiente van la de la app y las de qach.
+export function variablesCorrida({ config, app, allureDir, build, runId, logsDir, variables = {} }) {
+  const env = { ...variables, QACH_RUN: runId, QACH_ALLURE_DIR: allureDir, QACH_BUILD: build, QACH_LOGS_DIR: logsDir };
   if (app) {
     env.QACH_APP_VERSION = app;
     if (config.app.variable) env[config.app.variable] = app;
@@ -25,7 +26,7 @@ function generico({ target, t, specs, tags, allureDir, build, app }) {
   return { argv, wrapper: null };
 }
 
-export function prepararComando({ repo, target, specs, tags, runId, allureDir, build, app, logsDir }) {
+export function prepararComando({ repo, target, specs, tags, runId, allureDir, build, app, logsDir, variables }) {
   const { config } = repo;
   const t = config.targets[target];
   if (!t) throw errorUso(`No existe el target "${target}". Targets: ${Object.keys(config.targets).join(', ') || '(ninguno)'}`);
@@ -35,7 +36,7 @@ export function prepararComando({ repo, target, specs, tags, runId, allureDir, b
   else if (config.stack.startsWith('wdio')) r = wdio.preparar(base);
   else if (config.stack === 'playwright') r = playwright.preparar(base);
   else r = generico(base);
-  return { ...r, env: variablesCorrida({ config, app, allureDir, build, runId, logsDir }) };
+  return { ...r, env: variablesCorrida({ config, app, allureDir, build, runId, logsDir, variables }) };
 }
 
 export const rutaWrapper = (conf, runId) => path.posix.join(path.posix.dirname(conf), `.qach-${runId}.${path.posix.basename(conf)}`);

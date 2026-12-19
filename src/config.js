@@ -9,7 +9,7 @@ export const DEFAULTS = Object.freeze({
   plataforma: 'generico', // mobile | web | api | generico
   rutas: { features: [], steps: [], pageObjects: [], tests: [] },
   confs: {}, // nombre -> ruta de la conf
-  targets: {}, // nombre -> { conf, paralelo, comando? }
+  targets: {}, // nombre -> { conf, paralelo, comando?, tags?, variables? } (tags y variables van en cada corrida de ese target)
   targetDefault: null,
   app: { variable: null, default: null, requerida: false, versiones: {} }, // versiones: nombre -> { valor, nota?, evitarPara? }
   alias: {}, // "alta cliente" -> "test/features/clientes/alta.feature"
@@ -70,6 +70,7 @@ export function rutasQach(dir) {
     casos: path.join(dir, 'casos'),
     regresion: path.join(dir, 'regresion'),
     plantillas: path.join(dir, 'plantillas'),
+    ambientes: path.join(dir, 'ambientes'),
   };
 }
 

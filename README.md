@@ -83,13 +83,16 @@ qach models set barato "GPT-6 Luna" "Claude Haiku 5.5"
 Para un problema difícil, elegí un modelo fuerte en el selector solo para ese rato. Para ver cuánto gasta cada subagente, activá `chat.subagents.showCreditUsage` en VS Code.
 
 ## Ejecución
-- **Aprobación determinística:** `qach run … --dry-run` crea un plan (`p-xxxx`, vence a los 10 minutos) con el comando exacto, y `qach run --plan p-xxxx` corre ese plan y nada más. El agente lanza el plan solo después de tu "sí".
-- **Versión de app:** viaja como variable de entorno de la corrida. El `.env` no se toca nunca.
+- **Una sola pregunta:** `qach run … --dry-run` sin target arma un plan por target (`p-xxxx`, vence a los 10 minutos) con el comando exacto y una pregunta con el feature, la cantidad de escenarios y la versión: "Corro *Alta de cliente* (4 escenarios) con la app 1.2.0, la activa en .env. ¿browserstack o local?". Tu respuesta es el sí: `qach run --plan p-xxxx` corre ese plan y nada más.
+- **Versión de app:** por defecto, la activa en tu `.env` (la línea de la variable de la app); las comentadas forman el historial, con el comentario de arriba como nombre (`# la 1.2.0`), así que `--app 1.1.0` funciona sin configurar nada. Del `.env` solo se lee esa variable: nunca se edita ni se muestran otras claves. Sin `.env`, se usa `app.default`. La versión viaja como variable de entorno de la corrida.
+- **Tags y variables por target:** `targets.<t>.tags` y `targets.<t>.variables` se suman a cada corrida de ese target (y se ven en el dry-run). `install` los toma de los scripts de `package.json` si todos los usan.
+- **Ambientes con nombre:** `--env int` suma las variables de `.qach/ambientes/int.env` (fuera de git; mismo formato que el `.env`) solo a esa corrida. Los valores nunca se muestran.
+- **Un escenario o una fila:** `--scenario "<texto>"` corre el escenario que coincide y `--row N` una fila del Examples, sin que el agente lea el feature.
 - **Lotes:** lo que pidas mientras otra corrida está en curso se suma al mismo lote y al mismo reporte. BrowserStack corre 2 en paralelo y el resto espera en cola. Ninguna corrida pisa ni cancela a otra.
 - **Evidencia propia por corrida:** cada una tiene su carpeta de Allure y de logs, puestas con una conf envoltorio temporal que importa la tuya sin modificarla. El nombre del build en BrowserStack es el que arma tu conf: qach no lo cambia ni le agrega la app ni ids internos (`bs://…`), que quedan como metadata de la corrida.
 - **Anti-loop:** sin polling. Los logs se filtran a 80 líneas como máximo, y las capturas requieren permiso (3 por lote como máximo). Si la misma falla se repite 2 veces, el CLI frena con salida 4.
 - **Ceremonia previa** (opcional): chequeos configurables, como VPN o ambiente, antes de lanzar. Si fallan, sale con código 3 y no corre nada.
-- **Reporte del lote:** escenarios, reintentos, causa de cada falla (con una tabla configurable, sin LLM), usuarios de los escenarios OK (con un hook del repo) y Allure combinado en un solo archivo.
+- **Reporte del lote:** por corrida, versión, dispositivo, duración y link del build de BrowserStack; los reintentos explicados (si se reintentó el archivo entero, una línea; si algo pasó recién al reintentar, por qué falló antes); la causa de cada falla (con una tabla configurable, sin LLM); usuarios de los escenarios OK (con un hook del repo) y Allure combinado en un solo archivo.
 
 ## Jira
 `qach jira ABC-101` asocia el lote al issue. Desde ese momento, cada corrida regenera `.qach/jira/ABC-101.md`, que contiene:

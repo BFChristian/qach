@@ -8,6 +8,7 @@ import { existeComando } from '../util/proc.js';
 import { leerJson, existe } from '../util/fs.js';
 import { estadoConocimiento } from '../mapa.js';
 import { preguntasPendientes } from '../detectar.js';
+import { versionPorDefecto } from '../entorno.js';
 import { loteActual, corridasDeLote, supervisorVivo, ACTIVOS } from '../lote.js';
 import { tokenizarComando } from '../util/texto.js';
 import { EXIT } from '../salida.js';
@@ -45,7 +46,7 @@ export default async function doctor(ctx) {
     else {
       ok.push(`Repo ${path.basename(repo.raiz)}: ${repo.config.stack}/${repo.config.plataforma}`);
       if (!leerExclude(repo.raiz).includes('.qach/')) errores.push('.qach/ no está en .git/info/exclude → qach install');
-      const preguntas = preguntasPendientes(repo.config);
+      const preguntas = preguntasPendientes(repo.config, { hayVersion: Boolean(versionPorDefecto(repo)) });
       if (preguntas.length) avisos.push(`Config incompleta: ${preguntas.length} pregunta(s) → qach install`);
       const c = estadoConocimiento(repo, ctx.ahora());
       (c.estado === 'vigente' ? ok : avisos).push(`Conocimiento ${c.estado}${c.motivo ? ` (${c.motivo})` : ''}`);

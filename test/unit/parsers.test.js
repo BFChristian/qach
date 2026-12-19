@@ -6,6 +6,13 @@ import { prefijoGlob } from '../../src/detectar.js';
 import { clasificarCausa } from '../../src/causas.js';
 import { tokenizarComando, parsearHora } from '../../src/util/texto.js';
 import { parsearArgs, traducirViejos } from '../../src/cli.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { evaluarTags, combinarTags } from '../../src/gherkin.js';
+import { extraerBuildUrl, reintentos } from '../../src/resumen.js';
+import { usosDeScripts, usosPorConf, sinComentarios } from '../../src/detectar.js';
+import { versionesEnv, parsearEnv } from '../../src/entorno.js';
 
 test('parsea features en inglés y español con Outline y Background', () => {
   const f = parsearFeature(
@@ -78,4 +85,72 @@ test('los nombres viejos en español siguen andando como alias', () => {
   // En comandos sin subcomandos, el texto libre no se toca.
   assert.deepEqual(traducirViejos(['find', 'lista de precios']), ['find', 'lista de precios']);
   assert.deepEqual(traducirViejos(['coverage', 'mostrar el saldo']), ['coverage', 'mostrar el saldo']);
+});
+
+test('expresiones de tags de Cucumber y combinación con los del target', () => {
+  assert.equal(evaluarTags('not @wip and not @manual', ['@smoke']), true);
+  assert.equal(evaluarTags('not @wip and not @manual', ['@smoke', '@wip']), false);
+  assert.equal(evaluarTags('(@a or @b) and not @c', ['@b']), true);
+  assert.equal(evaluarTags('(@a or @b) and not @c', ['@b', '@c']), false);
+  assert.equal(evaluarTags('', ['@x']), true);
+  assert.equal(evaluarTags('@a and', ['@a']), null);
+  assert.equal(combinarTags('not @wip', '@smoke'), '(not @wip) and (@smoke)');
+  assert.equal(combinarTags(null, '@smoke'), '@smoke');
+  assert.equal(combinarTags('not @wip', null), 'not @wip');
+});
+
+test('link del build de BrowserStack: dashboard primero, después Test Reporting; nunca el hub', () => {
+  const tra = 'x https://hub-cloud.browserstack.com/wd/hub/session/abc/execute/sync\nVer https://automation.browserstack.com/builds/xyz123 ok';
+  assert.equal(extraerBuildUrl(tra), 'https://automation.browserstack.com/builds/xyz123');
+  assert.equal(extraerBuildUrl(`${tra}\nhttps://app-automate.browserstack.com/dashboard/v2/builds/def456`), 'https://app-automate.browserstack.com/dashboard/v2/builds/def456');
+  assert.equal(extraerBuildUrl('sin links'), null);
+});
+
+test('reintentos: los que pasaron al reintentar y los repetidos sin cambios por reintentar el archivo entero', () => {
+  const r = reintentos([
+    { estado: 'passed', intentos: ['passed', 'passed'] },
+    { estado: 'passed', intentos: ['broken', 'passed'] },
+    { estado: 'failed', intentos: ['failed', 'failed'] },
+    { estado: 'passed', intentos: ['passed'] },
+  ]);
+  assert.equal(r.recuperados.length, 1);
+  assert.equal(r.repetidos.length, 1);
+  assert.equal(r.vueltas, 2);
+});
+
+test('scripts de package.json: conf, variables y tags, siguiendo npm run', () => {
+  const usos = usosDeScripts({
+    'bs:run': 'MODO=session npx wdio run ./wdio.bs.conf.ts',
+    'bs:a': 'npm run bs:run -- --cucumberOpts.tags "not @wip"',
+    'bs:b': 'npm run bs:run -- --cucumberOpts.tags "not @wip"',
+    'bs:tag': 'npm run bs:run -- --cucumberOpts.tags "${TAG}"',
+    'local:tag': 'TAG=${TAG:-@x}; npx wdio run ./wdio.local.conf.ts',
+    lint: 'eslint .',
+  });
+  assert.deepEqual(Object.keys(usos).sort(), ['bs:a', 'bs:b', 'bs:run', 'bs:tag', 'local:tag']);
+  assert.deepEqual(usos['bs:a'], { conf: 'wdio.bs.conf.ts', variables: { MODO: 'session' }, tags: 'not @wip' });
+  assert.deepEqual(usos['local:tag'].variables, {});
+  const porConf = usosPorConf(usos);
+  assert.equal(porConf['wdio.bs.conf.ts'].tags, 'not @wip');
+  assert.deepEqual(porConf['wdio.bs.conf.ts'].variables, { MODO: 'session' });
+  assert.equal(porConf['wdio.local.conf.ts'].tags, null);
+});
+
+test('confs sin comentarios: los strings con globs y URLs quedan intactos', () => {
+  const t = sinComentarios("const a = './x/**/*.ts'; // browserstack\n/* @wdio/browserstack-service */ const b = 'https://x';");
+  assert.match(t, /'\.\/x\/\*\*\/\*\.ts'/);
+  assert.match(t, /'https:\/\/x'/);
+  assert.doesNotMatch(t, /browserstack/);
+});
+
+test('versiones del .env: la activa, el historial con el comentario como nombre y ninguna otra clave', () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'qach-env-'));
+  fs.writeFileSync(path.join(raiz, '.env'), "CLAVE=secreta\n# la 1.0.0\n#APP='bs://uno'\n# versión 1.1.0-rc1\nAPP=\"bs://dos\" # comentario\n#APP=bs://suelta\n");
+  assert.deepEqual(versionesEnv(raiz, 'APP'), [
+    { nombre: '1.0.0', valor: 'bs://uno', activa: false },
+    { nombre: '1.1.0-rc1', valor: 'bs://dos', activa: true },
+    { nombre: null, valor: 'bs://suelta', activa: false },
+  ]);
+  assert.deepEqual(versionesEnv(raiz, 'NO_ESTA'), []);
+  assert.deepEqual(parsearEnv('# x\nA=1\nexport B="dos"\n'), { A: '1', B: 'dos' });
 });

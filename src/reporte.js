@@ -6,7 +6,9 @@ import { leerJson, escribirTexto, existe, asegurarDir, borrar, rel } from './uti
 import { ejecutarShellSync } from './util/proc.js';
 import { notificar } from './notificar.js';
 import { esFalla } from './allure.js';
-import { fechaCorta, horaCorta } from './util/texto.js';
+import { fechaCorta, horaCorta, duracion } from './util/texto.js';
+import { reintentos } from './resumen.js';
+import { nombreDeValor } from './entorno.js';
 
 const ICONO = { ok: '✅', falla: '❌', cancelado: '⏹', error: '⚠️', 'en-cola': '⏳', corriendo: '▶' };
 
@@ -19,15 +21,25 @@ export function lineasReporte(repo, loteId) {
     `Lote ${loteId} · ${corridas.length} corridas · ${n('ok')} ok · ${n('falla')} con fallas${n('cancelado') ? ` · ${n('cancelado')} canceladas` : ''}${lote?.jira ? ` · issue ${lote.jira}` : ''}`,
   ];
   for (const { r, s } of resumenes) {
-    const base = `${ICONO[r.estado] ?? '?'} ${r.id} ${path.basename(r.feature)} (${r.target}${r.app ? ` · ${r.app}` : ''}${r.importada ? ' · importada' : ''})`;
+    const app = r.app ? `app ${r.appNombre ?? nombreDeValor(repo, r.app) ?? r.app}` : null;
+    const dispositivos = [...new Set((s?.escenarios ?? []).flatMap((e) => Object.entries(e.parametros ?? {}).filter(([k]) => /device/i.test(k)).map(([, v]) => v)))];
+    const tiempo = r.inicio && r.fin ? duracion(Date.parse(r.fin) - Date.parse(r.inicio)) : null;
+    const datos = [r.target, app, r.ambiente ? `ambiente ${r.ambiente}` : null, ...dispositivos, tiempo, r.importada ? 'importada' : null].filter(Boolean).join(' · ');
+    const base = `${ICONO[r.estado] ?? '?'} ${r.id} ${path.basename(r.feature)} (${datos})`;
     if (!s) {
       lineas.push(`${base}: ${r.estado}`);
       continue;
     }
-    lineas.push(`${base}: ${s.total ? `${s.ok}/${s.total} OK${s.conReintento ? ` · ${s.conReintento} con reintento` : ''}` : `sin resultados de Allure (código ${r.codigoSalida ?? '-'})`}${s.buildUrl ? ` · build ${s.buildUrl}` : ''}`);
+    const { recuperados, repetidos, vueltas } = reintentos(s.escenarios);
+    const resultado = s.total ? `${s.ok}/${s.total} OK${recuperados.length ? ` · ${recuperados.length} pasó al reintentar` : ''}` : `sin resultados de Allure (código ${r.codigoSalida ?? '-'})`;
+    lineas.push(`${base}: ${resultado}${s.buildUrl ? ` · build ${s.buildUrl}` : ''}`);
+    if (repetidos.length) lineas.push(`   ⟳ El archivo se corrió ${vueltas} veces (reintento del archivo completo): ${repetidos.length} escenario${repetidos.length === 1 ? '' : 's'} se repitieron sin cambios.`);
     for (const e of s.escenarios) {
       if (esFalla(e.estado)) lineas.push(`   ✖ ${e.nombre} · ${e.intentos.join(' → ')} · causa: ${e.causa}${e.paso ? ` · paso: ${e.paso}` : ''}`);
-      else if (e.intentos.length > 1) lineas.push(`   ↻ ${e.nombre} · ${e.intentos.join(' → ')}`);
+      else if (recuperados.includes(e)) {
+        const antes = e.reintento ? ` · antes: ${[e.reintento.paso ? `paso ${e.reintento.paso}` : null, e.reintento.mensaje || null].filter(Boolean).join(' · ') || e.reintento.estado}` : '';
+        lineas.push(`   ↻ ${e.nombre} · ${e.intentos.join(' → ')}${antes}`);
+      }
     }
     const usuarios = s.escenarios.filter((e) => e.estado === 'passed' && e.usuario);
     if (usuarios.length) lineas.push(`   Usuarios OK: ${usuarios.map((e) => `${e.nombre} → ${e.usuario}`).join(' · ')}`);

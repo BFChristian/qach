@@ -8,6 +8,8 @@ import { rama } from '../util/git.js';
 import { duracion } from '../util/texto.js';
 import { EXIT } from '../salida.js';
 import { pendientes, rutaAprendizajes } from '../mejoras.js';
+import { reintentos } from '../resumen.js';
+import { versionPorDefecto, textoVersion, listarAmbientes, nombreDeValor } from '../entorno.js';
 
 const ICONO = { 'en-cola': '⏳', corriendo: '▶', ok: '✅', falla: '❌', cancelado: '⏹', error: '⚠️' };
 
@@ -16,11 +18,13 @@ export default async function status(ctx) {
   const c = repo.config;
   const ahora = ctx.ahora().getTime();
   const conoc = estadoConocimiento(repo, ctx.ahora());
+  const version = versionPorDefecto(repo);
+  const ambientes = listarAmbientes(repo);
   const targets = Object.entries(c.targets).map(([n, t]) => `${n}(${t.paralelo ?? 1})${n === c.targetDefault ? '*' : ''}`);
   const lineas = [
     `qach · ${path.basename(repo.raiz)} (rama ${rama(repo.raiz) || '-'}) · ${c.stack}/${c.plataforma}`,
     `Conocimiento: ${conoc.estado}${conoc.motivo ? ` (${conoc.motivo})` : ''}${conoc.estado !== 'vigente' ? ' → delegar exploratorio antes de cambiar código' : ''}`,
-    `Targets: ${targets.join(' · ') || '-'}${c.app.requerida ? ` · app default ${c.app.default ?? '?'}` : ''}`,
+    `Targets: ${targets.join(' · ') || '-'}${c.app.requerida || version ? ` · app ${version ? `${textoVersion(version)} (${version.origen})` : '?'}` : ''}${ambientes.length ? ` · ambientes: ${ambientes.join(', ')} (--env)` : ''}`,
   ];
   const lote = loteActual(repo);
   if (lote) {
@@ -33,8 +37,10 @@ export default async function status(ctx) {
     for (const r of corridas.slice(-10)) {
       const res = leerJson(path.join(repo.rutas.runs, lote.id, r.id, 'resumen.json'));
       const t = r.fin ? duracion(Date.parse(r.fin) - Date.parse(r.inicio ?? r.creado)) : r.inicio ? duracion(ahora - Date.parse(r.inicio)) : duracion(ahora - Date.parse(r.creado));
-      const detalle = res?.total ? ` · ${res.ok}/${res.total} OK${res.conReintento ? ` (${res.conReintento} reintento)` : ''}` : '';
-      lineas.push(`  ${ICONO[r.estado] ?? '?'} ${r.id} ${path.basename(r.feature)} · ${r.target}${r.app ? ` · ${r.app}` : ''} · ${r.estado} ${t}${detalle}`);
+      const recuperados = res?.escenarios ? reintentos(res.escenarios).recuperados.length : 0;
+      const detalle = res?.total ? ` · ${res.ok}/${res.total} OK${recuperados ? ` (${recuperados} pasó al reintentar)` : ''}` : '';
+      const app = r.app ? ` · ${r.appNombre ?? nombreDeValor(repo, r.app) ?? r.app}` : '';
+      lineas.push(`  ${ICONO[r.estado] ?? '?'} ${r.id} ${path.basename(r.feature)} · ${r.target}${app} · ${r.estado} ${t}${detalle}`);
     }
     if (activo && corridas.some((r) => ACTIVOS.has(r.estado)) && !supervisorVivo(lote)) {
       lineas.push('⚠ El supervisor no está corriendo. Reanudalo con: qach run --resume');
@@ -44,7 +50,7 @@ export default async function status(ctx) {
   const nRepo = pendientes(repo.rutas.decisiones).length;
   const nKit = pendientes(rutaAprendizajes(ctx.env)).length;
   if (nRepo || nKit) lineas.push(`Aprendizajes pendientes: ${nRepo} del repo · ${nKit} generales → qach improvements`);
-  const preguntas = preguntasPendientes(c);
+  const preguntas = preguntasPendientes(c, { hayVersion: Boolean(version) });
   if (preguntas.length) lineas.push(...preguntas.map((p) => `PREGUNTA: ${p}`));
   return { codigo: preguntas.length ? EXIT.PREGUNTAR : EXIT.OK, lineas };
 }

@@ -5,6 +5,53 @@ import { existeComando } from './util/proc.js';
 
 const cadenas = (bloque) => [...bloque.matchAll(/(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)].map((m) => m[2]);
 
+// Saca los comentarios de JS/TS sin tocar strings (un glob como '**/*.ts' no es un comentario).
+export function sinComentarios(texto) {
+  let out = '';
+  let comilla = null;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    const s = texto[i + 1];
+    if (comilla) {
+      out += c;
+      if (c === '\\') out += texto[++i] ?? '';
+      else if (c === comilla) comilla = null;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') {
+      comilla = c;
+      out += c;
+    } else if (c === '/' && s === '/') {
+      while (i < texto.length && texto[i] !== '\n') i++;
+      out += '\n';
+    } else if (c === '/' && s === '*') {
+      const fin = texto.indexOf('*/', i + 2);
+      i = fin < 0 ? texto.length : fin + 1;
+    } else out += c;
+  }
+  return out;
+}
+
+function bloque(texto, clave, abre, cierra) {
+  const m = new RegExp(`\\b${clave}\\s*:\\s*\\${abre}`).exec(texto);
+  if (!m) return null;
+  let i = m.index + m[0].length;
+  let prof = 1;
+  const inicio = i;
+  while (i < texto.length && prof > 0) {
+    if (texto[i] === abre) prof++;
+    else if (texto[i] === cierra) prof--;
+    i++;
+  }
+  return texto.slice(inicio, i - 1);
+}
+
+// Un import que es otra conf de WDIO (wdio.shared.conf, base.conf, shared-config), no un módulo cualquiera (envConfig, WdioSlackReporter).
+const esImportDeConf = (imp) => /^wdio[.\-_]|(^|[.\-_])(conf|config)([.\-_]|$)/i.test(path.basename(imp).replace(/\.(m|c)?[tj]s$/, ''));
+
+// Variable de entorno de la capability de la app ('appium:app' o app del servicio de BrowserStack).
+const RE_VAR_APP = /(?:['"`]appium:app['"`]|\bapp)\s*:\s*(?:process\.env\.|[A-Za-z_$][\w$]*\.)([A-Z][A-Z0-9_]*)\b/;
+
 function bloqueArray(texto, clave) {
   const re = new RegExp(`\\b${clave}\\s*:\\s*\\[`, 'g');
   const m = re.exec(texto);
@@ -38,7 +85,7 @@ export function leerConfWdio(raiz, archivo, visitados = new Set()) {
   const abs = path.resolve(raiz, archivo);
   if (visitados.has(abs)) return null;
   visitados.add(abs);
-  const texto = leerTexto(abs, '');
+  const texto = sinComentarios(leerTexto(abs, ''));
   const dir = path.dirname(abs);
   const info = {
     ruta: rel(raiz, abs),
@@ -49,6 +96,8 @@ export function leerConfWdio(raiz, archivo, visitados = new Set()) {
     allure: /['"`]allure['"`]|allure-reporter/.test(texto),
     capacidades: /capabilities\s*:/.test(texto),
     env: [...new Set([...texto.matchAll(/process\.env\.([A-Z0-9_]+)/g)].map((m) => m[1]))],
+    framework: /\bframework\s*:\s*['"`](\w+)['"`]/.exec(texto)?.[1] ?? null,
+    varApp: RE_VAR_APP.exec(texto)?.[1] ?? null,
     estiloImport: null,
     exportacion: /exports\.config\s*=|module\.exports/.test(texto) ? 'cjs' : 'esm',
     importa: [],
@@ -65,12 +114,14 @@ export function leerConfWdio(raiz, archivo, visitados = new Set()) {
   };
   const specs = bloqueArray(texto, 'specs');
   if (specs) info.specs = cadenas(specs).map((s) => resolver(s, true));
-  const req = bloqueArray(texto, 'require');
-  if (req) info.steps = cadenas(req).map((s) => resolver(s, false));
+  // Steps: el require de cucumberOpts, y solo rutas (tsconfig-paths/register es un módulo, no una carpeta).
+  const req = bloqueArray(bloque(texto, 'cucumberOpts', '{', '}') ?? texto, 'require');
+  if (req) info.steps = cadenas(req).filter((s) => /^\.{0,2}\//.test(s) || s.includes('*')).map((s) => resolver(s, false));
   for (const m of texto.matchAll(/(?:from\s+|require\()\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
     const imp = m[1];
-    if (!/conf/i.test(imp)) continue;
-    const ext = path.extname(imp);
+    if (!esImportDeConf(imp)) continue;
+    // ./wdio.shared.conf no tiene extensión: ".conf" es parte del nombre.
+    const ext = /\.(m|c)?[tj]s$/.test(imp) ? path.extname(imp) : '';
     info.estiloImport = ext === '.js' ? 'js' : ext === '.ts' ? 'ts' : 'sin-extension';
     const candidatos = ext ? [imp, imp.replace(/\.js$/, '.ts')] : ['.ts', '.js', '.mjs', '.cjs'].map((e) => imp + e);
     const encontrado = candidatos.map((c) => path.resolve(dir, c)).find((c) => existe(c));
@@ -84,6 +135,8 @@ export function leerConfWdio(raiz, archivo, visitados = new Set()) {
     info.appium ||= base.appium;
     info.allure ||= base.allure;
     info.capacidades ||= base.capacidades;
+    info.framework ??= base.framework;
+    info.varApp ??= base.varApp;
     info.env = [...new Set([...info.env, ...base.env])];
   }
   return info;
@@ -105,6 +158,54 @@ function nombreTarget(ruta, esBs, usados) {
 }
 
 const unicos = (arr) => [...new Set(arr.filter(Boolean))];
+
+// Qué conf de WDIO corre cada script de package.json, con sus variables y tags (siguiendo `npm run x -- …`).
+export function usosDeScripts(scripts = {}) {
+  const resolver = (nombre, visitados) => {
+    const cmd = scripts[nombre];
+    if (typeof cmd !== 'string' || visitados.has(nombre)) return null;
+    visitados.add(nombre);
+    const tags = /--cucumberOpts\.tags[= ]\s*(["'])(.*?)\1/.exec(cmd)?.[2] ?? null;
+    const m = /\bwdio\s+(?:run\s+)?["']?([^\s"';&|]+\.(?:m|c)?[tj]s)\b/.exec(cmd);
+    if (m) {
+      const variables = {};
+      for (const v of cmd.slice(0, m.index).matchAll(/(?:^|[\s;&])([A-Z_][A-Z0-9_]*)=("[^"]*"|'[^']*'|[^\s;&]+)/g)) {
+        const valor = v[2].replace(/^["']|["']$/g, '');
+        if (!valor.includes('$')) variables[v[1]] = valor;
+      }
+      return { conf: path.posix.normalize(m[1].replace(/^\.\//, '')), variables, tags };
+    }
+    const sub = /\b(?:npm|pnpm|yarn)\s+(?:run\s+)?([\w:.-]+)/.exec(cmd)?.[1];
+    const base = sub ? resolver(sub, visitados) : null;
+    return base ? { ...base, tags: tags ?? base.tags } : null;
+  };
+  return Object.fromEntries(
+    Object.keys(scripts)
+      .map((n) => [n, resolver(n, new Set())])
+      .filter(([, u]) => u),
+  );
+}
+
+// Por conf: las variables que comparten todos sus scripts y los tags que usa la mayoría (sin expresiones con $).
+export function usosPorConf(usos) {
+  const grupos = {};
+  for (const [script, u] of Object.entries(usos)) {
+    const g = (grupos[u.conf] ??= { scripts: [], usos: [] });
+    g.scripts.push(script);
+    g.usos.push(u);
+  }
+  const out = {};
+  for (const [conf, g] of Object.entries(grupos)) {
+    const [primero, ...resto] = g.usos;
+    const variables = Object.fromEntries(Object.entries(primero.variables).filter(([k, v]) => resto.every((u) => u.variables[k] === v)));
+    const conTags = g.usos.map((u) => u.tags).filter((x) => x && !x.includes('$'));
+    const cuenta = {};
+    for (const x of conTags) cuenta[x] = (cuenta[x] ?? 0) + 1;
+    const [mejor, n] = Object.entries(cuenta).sort((a, b) => b[1] - a[1])[0] ?? [];
+    out[conf] = { scripts: g.scripts, variables, tags: mejor && n >= 2 && n * 2 > conTags.length ? mejor : null };
+  }
+  return out;
+}
 
 export function detectar(raiz) {
   const pkg = leerJson(path.join(raiz, 'package.json'), {});
@@ -132,28 +233,62 @@ export function detectar(raiz) {
   if (tiene('@wdio/cli') || confsWdio.length) {
     det.stack = tiene('@wdio/cucumber-framework') || confsWdio.some((c) => /cucumberOpts/.test(leerTexto(path.join(raiz, c), ''))) ? 'wdio-cucumber' : 'wdio';
     const infos = confsWdio.map((c) => leerConfWdio(raiz, c)).filter(Boolean);
-    const usados = new Set();
     const esMobile = tiene('appium') || tiene('@wdio/appium-service') || infos.some((i) => i.appium);
     det.plataforma = esMobile ? 'mobile' : 'web';
-    for (const info of infos) {
+    for (const info of infos) if (info.estiloImport) det.wdio.estiloImport = info.estiloImport;
+    // Con Cucumber, las confs de Mocha o Jasmine no corren features: no son targets ni aportan rutas.
+    const otras = det.stack === 'wdio-cucumber' ? infos.filter((i) => i.framework && i.framework !== 'cucumber') : [];
+    if (otras.length) det.notas.push(`No son targets (framework ${unicos(otras.map((i) => i.framework)).join(', ')}): ${otras.map((i) => i.ruta).join(', ')}`);
+    const propias = infos.filter((i) => !otras.includes(i));
+    // Las confs base/compartidas no son targets.
+    const esBase = (info) => /shared|base|common|comun/i.test(path.basename(info.ruta)) || (!info.capacidades && propias.length > 1);
+    let candidatas = propias.filter((i) => !esBase(i));
+    // Si los scripts de package.json corren algunas de esas confs, los targets son esas, con sus variables y tags.
+    const porConf = usosPorConf(usosDeScripts(scripts));
+    const usadas = candidatas.filter((i) => porConf[i.ruta]);
+    if (usadas.length) {
+      const sinScript = candidatas.filter((i) => !porConf[i.ruta]);
+      if (sinScript.length) det.notas.push(`Sin script en package.json, no son targets: ${sinScript.map((i) => i.ruta).join(', ')}`);
+      candidatas = usadas;
+    }
+    for (const info of candidatas.length ? [...candidatas, ...propias.filter(esBase)] : propias) {
       det.rutas.features.push(...info.specs.map(prefijoGlob));
       det.rutas.steps.push(...info.steps.map(prefijoGlob));
-      if (info.estiloImport) det.wdio.estiloImport = info.estiloImport;
-      // Las confs base/compartidas no son targets.
-      const esBase = /shared|base|common|comun/i.test(path.basename(info.ruta)) || (!info.capacidades && infos.length > 1);
-      if (esBase) continue;
-      const nombre = nombreTarget(info.ruta, info.browserstack, usados);
+    }
+    // Nombre del target: browserstack o local si hay una sola de cada tipo; si no, con lo que distingue a cada conf.
+    const usados = new Set();
+    for (const info of candidatas) {
+      const tipo = info.browserstack ? 'browserstack' : 'local';
+      const unica = candidatas.filter((i) => i.browserstack === info.browserstack).length === 1;
+      const nombre = unica && !usados.has(tipo) ? tipo : nombreTarget(info.ruta, info.browserstack, usados);
+      usados.add(nombre);
+      const uso = porConf[info.ruta];
       det.confs[nombre] = info.ruta;
-      det.targets[nombre] = { conf: info.ruta, paralelo: info.browserstack ? 2 : 1, browserstack: info.browserstack, exportacion: info.exportacion };
+      det.targets[nombre] = {
+        conf: info.ruta,
+        paralelo: info.browserstack ? 2 : 1,
+        browserstack: info.browserstack,
+        exportacion: info.exportacion,
+        ...(uso?.tags ? { tags: uso.tags } : {}),
+        ...(uso && Object.keys(uso.variables).length ? { variables: uso.variables } : {}),
+      };
     }
     if (!det.wdio.estiloImport) det.wdio.estiloImport = pkg.type === 'module' ? 'js' : 'sin-extension';
     det.rutas.features = unicos(det.rutas.features);
     det.rutas.steps = unicos(det.rutas.steps);
-    const envs = unicos(infos.flatMap((i) => i.env));
     if (esMobile) {
       det.app.requerida = true;
+      // Primero la variable de la capability de la app (la de BrowserStack, si hay); después, por el nombre.
+      const conApp = candidatas.filter((i) => i.varApp);
+      const envs = unicos(candidatas.flatMap((i) => i.env));
+      const otraCosa = (e) => /PLATFORM|DEVICE|OS_VERSION|NODE|BROWSER/.test(e);
       det.app.variable =
-        envs.find((e) => /APP/.test(e) && /VERSION/.test(e)) ?? envs.find((e) => /VERSION/.test(e)) ?? envs.find((e) => /APP/.test(e) && !/KEY|USER|PASS|TOKEN/.test(e)) ?? null;
+        conApp.find((i) => i.browserstack)?.varApp ??
+        conApp[0]?.varApp ??
+        envs.find((e) => /APP/.test(e) && /VERSION/.test(e) && !otraCosa(e)) ??
+        envs.find((e) => /VERSION/.test(e) && !otraCosa(e)) ??
+        envs.find((e) => /APP/.test(e) && !/KEY|USER|PASS|TOKEN/.test(e)) ??
+        null;
     }
     if (infos.some((i) => i.allure) || tiene('@wdio/allure-reporter')) det.allure = comandoAllure(tiene);
   } else if (tiene('@playwright/test') || confPw) {
@@ -216,7 +351,8 @@ export function textoAllure(allure) {
 }
 
 // Preguntas para lo que no se pudo detectar. Cada una dice cómo guardarla.
-export function preguntasPendientes(config) {
+// hayVersion: ya hay una versión por defecto (por ejemplo, la activa en el .env).
+export function preguntasPendientes(config, { hayVersion = false } = {}) {
   const p = [];
   const hayTests = config.rutas.features.length || config.rutas.tests.length;
   if (!hayTests) p.push('rutas.features — ¿En qué carpeta están los tests/features? → qach config set rutas.features \'["test/features"]\'');
@@ -224,7 +360,7 @@ export function preguntasPendientes(config) {
     p.push('targets.local.comando — ¿Con qué comando se corre un test? Usá {spec} donde va el archivo → qach config set targets.local.comando "npm test -- {spec}"');
   if (config.app.requerida && !config.app.variable)
     p.push('app.variable — ¿Qué variable de entorno usa la conf para la versión de app? → qach config set app.variable APP_VERSION');
-  if (config.app.requerida && !config.app.default) p.push('app.default — ¿Qué versión de app se usa por defecto? → qach config set app.default 1.0.0');
+  if (config.app.requerida && !config.app.default && !hayVersion) p.push('app.default — ¿Qué versión de app se usa por defecto? → qach config set app.default 1.0.0');
   return p;
 }
 

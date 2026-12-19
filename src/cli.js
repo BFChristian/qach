@@ -82,7 +82,7 @@ const COMANDOS = {
   knowledge: ['./comandos/knowledge.js', 'Guarda o muestra .qach/conocimiento.md: status | save (stdin) | show'],
   find: ['./comandos/find.js', 'Busca el feature por alias, nombre o tags (hasta 3 candidatos)'],
   coverage: ['./comandos/coverage.js', 'Busca cobertura existente para pasos dados'],
-  run: ['./comandos/run.js', 'Prepara (--dry-run) o lanza (--plan <id>) una corrida'],
+  run: ['./comandos/run.js', 'Prepara (--dry-run: un plan por target, o --target) o lanza (--plan <id>) una corrida · --app --env --scenario --row --tags'],
   cancel: ['./comandos/cancel.js', 'Cancela una corrida o el lote (solo procesos de qach)'],
   report: ['./comandos/report.js', 'Reporte del lote: escenarios, reintentos, causas y usuarios'],
   logs: ['./comandos/logs.js', 'Logs filtrados de una corrida (--failed | --grep <regex>), máx. 80 líneas'],

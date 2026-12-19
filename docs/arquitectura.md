@@ -24,7 +24,8 @@ VS Code (Copilot)                         Perfil del usuario              Repo d
 | `adaptadores/` | Comando y conf envoltorio por stack (wdio, playwright, genérico) |
 | `lote.js` | Lotes y corridas en `.qach/runs/`, con lock por directorio |
 | `supervisor/` | Proceso desacoplado por lote: paralelismo por target, cola, cancelación, post-proceso |
-| `allure.js` · `resumen.js` · `causas.js` | Lectura de resultados, reintentos, causa por regex y usuarios por hook |
+| `allure.js` · `resumen.js` · `causas.js` | Lectura de resultados, reintentos (del archivo entero o de un escenario), causa por regex y usuarios por hook |
+| `entorno.js` | Versión de la app desde el `.env` (solo la variable de la app) y ambientes de `.qach/ambientes/` |
 | `reporte.js` | Reporte del lote y Allure combinado (`--single-file`) |
 | `jira/` | Apilado por issue, render del texto y fusión con la descripción existente |
 | `auditoria/reglas.js` | Reglas compartidas por `validate --changed` y `audit` |
@@ -37,10 +38,11 @@ VS Code (Copilot)                         Perfil del usuario              Repo d
 
 ## Flujo de una corrida
 1. `run --dry-run`:
-   - resuelve el feature, el target y la versión;
+   - resuelve el feature y, si se pidió, el escenario o la fila (`ruta:línea`);
+   - elige la versión (la activa en el `.env`, `--app` o `app.default`) y lee el ambiente (`--env`);
    - chequea el presupuesto (corridas por lote y falla repetida);
-   - guarda el plan `p-xxxx` con la huella de los archivos implicados y los ids de corrida ya asignados;
-   - muestra el comando exacto.
+   - por cada target (el pedido, o todos si son 4 o menos) guarda un plan `p-xxxx` con sus tags y variables, la huella de los archivos implicados y los ids de corrida ya asignados;
+   - muestra el comando exacto y cuántos escenarios corre; con más de un plan, una sola `PREGUNTA:` para elegir dónde.
 2. `run --plan p-xxxx`:
    1. verifica el vencimiento y la huella;
    2. corre la ceremonia previa;
@@ -49,7 +51,8 @@ VS Code (Copilot)                         Perfil del usuario              Repo d
    5. arranca el supervisor si no está vivo y vuelve enseguida.
 3. **Supervisor:** cada `QACH_TICK_MS` (500 ms por defecto) lanza las corridas en cola mientras haya lugar en su target (BrowserStack: 2). Cada corrida es un grupo de procesos propio con estas variables:
    - `QACH_RUN`, `QACH_ALLURE_DIR`, `QACH_BUILD`, `QACH_LOGS_DIR`;
-   - `QACH_APP_VERSION` y la variable de versión del repo.
+   - `QACH_APP_VERSION` y la variable de versión del repo;
+   - las variables del target y las del ambiente (por debajo de las anteriores).
 4. **Al terminar cada corrida:**
    1. arma `resumen.json` (escenarios, reintentos, causas, usuarios, build);
    2. actualiza el historial;

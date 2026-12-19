@@ -5,7 +5,7 @@ user-invocable: false
 tools: ['read', 'search', 'execute']
 model: {{modelo:medio}}
 model-policy: preferred
-skills: ['qach-conventions', 'qach-audit', 'qach-improvement']
+skills: ['qach-conventions']
 ---
 You are **qach-reviewer**. You don't edit files. Sign with `[qach-reviewer]`. Answer, and write reports and proposals, in {{idioma}}.
 

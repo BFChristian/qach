@@ -1,0 +1,22 @@
+{
+  "name": "fixture-scripts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bs:run": "SESSION_MODE=per-scenario npx wdio run ./wdio.cucumber.conf.ts",
+    "local:run": "npx wdio run ./wdio.local.cucumber.conf.ts",
+    "bs:a": "npm run bs:run -- --spec \"./test/features/a/**/*.feature\" --cucumberOpts.tags \"not @wip and not @manual\"",
+    "bs:b": "npm run bs:run -- --spec \"./test/features/b/**/*.feature\" --cucumberOpts.tags \"not @wip and not @manual\"",
+    "bs:tag": "npm run bs:run -- --cucumberOpts.tags \"${TAG:?Falta TAG}\"",
+    "local:a": "npm run local:run -- --spec \"./test/features/a/**/*.feature\" --cucumberOpts.tags \"not @wip and not @manual\"",
+    "local:b": "npm run local:run -- --spec \"./test/features/b/**/*.feature\" --cucumberOpts.tags \"not @wip and not @manual\"",
+    "mocha": "npx wdio run ./wdio.android.conf.ts"
+  },
+  "devDependencies": {
+    "@wdio/cli": "^9.0.0",
+    "@wdio/cucumber-framework": "^9.0.0",
+    "@wdio/mocha-framework": "^9.0.0",
+    "@wdio/appium-service": "^9.0.0",
+    "@wdio/browserstack-service": "^9.0.0"
+  }
+}

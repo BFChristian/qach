@@ -56,11 +56,12 @@ function aClaude(plantilla, v, { comoSkill }) {
         // Con el MCP en la config de Claude Code: lista cerrada con sus tools. Sin él (o con un conector de claude.ai,
         // que no se puede detectar) heredan las herramientas de la sesión, menos las que editan archivos.
         const mcp = conMcp === 'jira' ? v.toolsJira : v.toolsAnalizar;
-        salida.push(v.mcp ? `tools: Read, Bash, ${mcp.join(', ')}` : 'disallowedTools: Edit, Write, NotebookEdit');
+        salida.push(v.mcp ? `tools: Read, Bash, Skill, ${mcp.join(', ')}` : 'disallowedTools: Edit, Write, NotebookEdit');
       } else {
         const alias = [...l.matchAll(/'([^']+)'/g)].map((x) => x[1]);
         const tools = [...new Set(alias.flatMap((a) => ALIAS_CLAUDE[a] ?? []))];
-        if (tools.length) salida.push(`tools: ${tools.join(', ')}`);
+        // Skill: las skills que no están en `skills:` se cargan a pedido.
+        if (tools.length) salida.push(`tools: ${[...tools, 'Skill'].join(', ')}`);
       }
     }
   }

@@ -19,7 +19,8 @@ test('install en mobile: detecta rutas desde la conf, pregunta lo que falta y es
   assert.deepEqual(Object.keys(config.targets).sort(), ['browserstack', 'local']);
   assert.equal(config.targets.browserstack.paralelo, 2);
   assert.equal(config.targetDefault, 'browserstack');
-  assert.equal(config.app.variable, 'APP_VERSION');
+  // La variable de la capability de la app de BrowserStack, no la de la versión de la plataforma.
+  assert.equal(config.app.variable, 'BS_APP_URL');
   assert.equal(config.wdio.estiloImport, 'sin-extension');
 
   const set = await qach(dir, ['config', 'set', 'app.default', '1.0.0']);
@@ -32,6 +33,38 @@ test('install en mobile: detecta rutas desde la conf, pregunta lo que falta y es
   assert.match(texto(r3), /Sin cambios/);
   assert.equal(fs.readFileSync(path.join(dir, '.qach/config.json'), 'utf8'), antes);
   assert.equal(gitStatus(dir), '', 'git status no debe mostrar archivos de qach');
+});
+
+test('install con scripts en package.json: targets, tags y variables de los scripts, sin confs de Mocha ni falsos BrowserStack', async () => {
+  const dir = repoTemporal('scripts');
+  const r = await qach(dir, ['install']);
+  assert.equal(r.codigo, EXIT.OK, texto(r));
+  const config = JSON.parse(fs.readFileSync(path.join(dir, '.qach/config.json'), 'utf8'));
+  assert.equal(config.stack, 'wdio-cucumber');
+  assert.deepEqual(config.targets, {
+    browserstack: {
+      conf: 'wdio.cucumber.conf.ts',
+      paralelo: 2,
+      browserstack: true,
+      exportacion: 'esm',
+      tags: 'not @wip and not @manual',
+      variables: { SESSION_MODE: 'per-scenario' },
+    },
+    local: { conf: 'wdio.local.cucumber.conf.ts', paralelo: 1, browserstack: false, exportacion: 'esm', tags: 'not @wip and not @manual' },
+  });
+  assert.equal(config.targetDefault, 'browserstack');
+  assert.deepEqual(config.rutas.features, ['test/features']);
+  assert.deepEqual(config.rutas.steps, ['test/steps']);
+  assert.equal(config.app.variable, 'BS_APP_ID');
+  // La versión activa en el .env alcanza: no se pregunta app.default.
+  assert.match(texto(r), /app: BS_APP_ID = 2\.1\.0 \(la activa en \.env\)/);
+  assert.match(texto(r), /browserstack: tags not @wip and not @manual · SESSION_MODE=per-scenario \(en cada corrida\)/);
+  assert.match(texto(r), /No son targets \(framework mocha\): wdio\.android\.conf\.ts/);
+  assert.doesNotMatch(texto(r), /PREGUNTA: app\.default/);
+  // El @wip del feature no cuenta: los tags del target se aplican también al contar.
+  const plan = await qach(dir, ['run', 'inicio', '--dry-run']);
+  assert.match(texto(plan), /PREGUNTA: Corro "Inicio de sesión" \(1 escenario\) con la app 2\.1\.0 \(la activa en \.env\)\. ¿browserstack o local\?/);
+  assert.match(texto(plan), /--cucumberOpts\.tags 'not @wip and not @manual'|--cucumberOpts\.tags "not @wip and not @manual"/);
 });
 
 test('adaptación a web, playwright (api) y genérico', async () => {

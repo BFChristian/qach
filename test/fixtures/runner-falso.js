@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Runner falso para tests: simula una corrida y escribe resultados de Allure. Nunca corre nada real.
 // Variables: FALSO_MS (duración), FALSO_FALLA (regex: fallan siempre), FALSO_REINTENTO (regex: fallan y después pasan),
-// FALSO_MARCAS (archivo donde registra inicio/fin para verificar paralelismo).
+// FALSO_MARCAS (archivo donde registra inicio/fin para verificar paralelismo),
+// FALSO_ARCHIVO_REINTENTO (los demás se repiten: simula el reintento del archivo entero, como specFileRetries).
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -22,7 +23,7 @@ process.on('SIGTERM', () => {
   marcar('cancelado');
   process.exit(143);
 });
-console.log(`Runner falso · app ${process.env.APP_VERSION ?? '-'} · build ${process.env.QACH_BUILD}`);
+console.log(`Runner falso · app ${process.env.QACH_APP_VERSION ?? '-'} · build ${process.env.QACH_BUILD}`);
 console.log(`Args: ${JSON.stringify(args)}`);
 if (args.includes('--bs')) console.log('BrowserStack build: https://automate.browserstack.com/dashboard/v2/builds/abc123def');
 await new Promise((r) => setTimeout(r, ms));
@@ -55,7 +56,7 @@ for (const spec of specs) {
             start: t++,
             stop: t++,
             labels: [{ name: 'feature', value: f.nombre }, ...[...f.tags, ...e.tags].map((x) => ({ name: 'tag', value: x }))],
-            parameters: Object.entries(v.valores).map(([name, value]) => ({ name, value })),
+            parameters: [...Object.entries(v.valores).map(([name, value]) => ({ name, value })), ...(args.includes('--bs') ? [{ name: 'device', value: 'Teléfono de prueba' }] : [])],
             steps: status === 'passed' ? [] : [{ name: v.pasos.at(-1)?.texto ?? 'paso', status }],
             attachments,
           }),
@@ -67,7 +68,10 @@ for (const spec of specs) {
       } else if (falla?.test(v.nombre)) {
         escribir('failed', 'element ("~comprobante") still not displayed after 10000ms');
         fallo = true;
-      } else escribir('passed');
+      } else {
+        escribir('passed');
+        if (process.env.FALSO_ARCHIVO_REINTENTO) escribir('passed');
+      }
     }
   }
 }

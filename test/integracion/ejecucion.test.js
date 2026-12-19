@@ -58,25 +58,99 @@ const corridas = (dir, loteId) =>
     .filter((d) => d.startsWith('r-'))
     .map((d) => JSON.parse(fs.readFileSync(path.join(dir, '.qach/runs', loteId, d, 'run.json'), 'utf8')));
 
-test('el dry-run pregunta target y versión, y muestra el comando exacto', async () => {
+test('dry-run sin target: un plan por target y una sola pregunta con feature, escenarios y versión', async () => {
   const { dir } = await preparar();
   const sin = await qach(dir, ['run', 'alta cliente', '--dry-run']);
-  assert.equal(sin.codigo, EXIT.PREGUNTAR);
-  assert.match(texto(sin), /¿Local o BrowserStack\?/);
-  assert.match(texto(sin), /¿Versión de app\? \(default: 1\.0\.0\)/);
+  assert.equal(sin.codigo, EXIT.PREGUNTAR, texto(sin));
+  assert.match(texto(sin), /PREGUNTA: Corro "Alta de cliente" \(4 escenarios\) con la app 1\.0\.0 \(app\.default\)\. ¿(browserstack o local|local o browserstack)\?/);
+  const ids = Object.fromEntries([...texto(sin).matchAll(/(browserstack|local) → (p-[0-9a-f]+)/g)].map((m) => [m[1], m[2]]));
+  assert.ok(ids.browserstack && ids.local, texto(sin));
+  // La respuesta elige el plan; el otro se descarta al lanzar.
+  const lanz = await qach(dir, ['run', '--plan', ids.local], { env: envBase() });
+  assert.equal(lanz.codigo, EXIT.OK, texto(lanz));
+  assert.ok(!fs.existsSync(path.join(dir, '.qach/planes', `${ids.browserstack}.json`)));
+  await esperarFinLote(dir);
+
   const ok = await qach(dir, ['run', 'alta cliente', '--target', 'bs', '--app', '1.2.3', '--dry-run']);
   assert.equal(ok.codigo, EXIT.OK, texto(ok));
-  assert.match(texto(ok), /test\/features\/clientes\/alta\.feature → browserstack · app 1\.2\.3/);
+  assert.match(texto(ok), /test\/features\/clientes\/alta\.feature → browserstack · app 1\.2\.3 · 4 escenarios/);
   assert.match(texto(ok), /node .*runner-falso\.js test\/features\/clientes\/alta\.feature --bs/);
-  assert.match(texto(ok), /APP_VERSION=1\.2\.3/);
+  assert.match(texto(ok), /BS_APP_URL=1\.2\.3/);
+  assert.match(texto(ok), /Resumen: Corro "Alta de cliente" \(4 escenarios\) con la app 1\.2\.3 en browserstack\./);
   assert.match(texto(ok), /qach run --plan p-/);
   const sinDry = await qach(dir, ['run', 'alta cliente', '--target', 'bs']);
   assert.equal(sinDry.codigo, EXIT.USO);
+  // Sin versión en ningún lado: se pregunta.
+  await qach(dir, ['config', 'set', 'app.default', 'null']);
+  const sinVersion = await qach(dir, ['run', 'alta cliente', '--target', 'bs', '--dry-run']);
+  assert.equal(sinVersion.codigo, EXIT.PREGUNTAR);
+  assert.match(texto(sinVersion), /¿Con qué versión de app\?/);
+});
+
+test('versión de la app desde el .env: la activa por defecto, el historial por nombre y nada más del archivo', async () => {
+  const { dir } = await preparar();
+  fs.writeFileSync(
+    path.join(dir, '.env'),
+    "SECRETO_KEY='no-mostrar'\n# la 1.1.0\n#BS_APP_URL='bs://viejo'\n# la 1.2.0\nBS_APP_URL='bs://nuevo'\nOTRA=1\n",
+  );
+  const r = await qach(dir, ['run', 'alta cliente', '--target', 'bs', '--dry-run']);
+  assert.equal(r.codigo, EXIT.OK, texto(r));
+  assert.match(texto(r), /→ browserstack · app 1\.2\.0/);
+  assert.match(texto(r), /BS_APP_URL=bs:\/\/nuevo/);
+  assert.match(texto(r), /con la app 1\.2\.0 \(la activa en \.env\)/);
+  assert.doesNotMatch(texto(r), /no-mostrar|OTRA/);
+  const vieja = await qach(dir, ['run', 'alta cliente', '--target', 'bs', '--app', '1.1.0', '--dry-run']);
+  assert.match(texto(vieja), /BS_APP_URL=bs:\/\/viejo/);
+  assert.match(texto(await qach(dir, ['status'])), /app 1\.2\.0 \(la activa en \.env\)/);
+  assert.equal(fs.readFileSync(path.join(dir, '.env'), 'utf8').includes("BS_APP_URL='bs://nuevo'"), true);
+});
+
+test('tags y variables por target, ambiente con nombre, un escenario o una fila', async () => {
+  const { dir } = await preparar();
+  await qach(dir, ['config', 'set', 'targets.browserstack.tags', 'not @ABC-1002']);
+  await qach(dir, ['config', 'set', 'targets.browserstack.variables', '{"AISLAMIENTO":"session"}']);
+  const r = await qach(dir, ['run', 'alta cliente', '--target', 'bs', '--tags', '@smoke', '--dry-run']);
+  assert.equal(r.codigo, EXIT.OK, texto(r));
+  assert.match(texto(r), /tags \(not @ABC-1002\) and \(@smoke\) · 1 escenario\b/);
+  assert.match(texto(r), /AISLAMIENTO=session/);
+  const plan = JSON.parse(fs.readFileSync(path.join(dir, '.qach/planes', `${/Plan (p-[0-9a-f]+)/.exec(texto(r))[1]}.json`), 'utf8'));
+  assert.equal(plan.tags, '(not @ABC-1002) and (@smoke)');
+
+  // Ambiente: las variables viajan con la corrida y sus valores no se muestran.
+  const falta = await qach(dir, ['run', 'alta cliente', '--target', 'local', '--env', 'int', '--dry-run']);
+  assert.equal(falta.codigo, EXIT.USO);
+  assert.match(texto(falta), /\.qach\/ambientes\/int\.env/);
+  fs.mkdirSync(path.join(dir, '.qach/ambientes'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.qach/ambientes/int.env'), 'API_URL=https://int.example\nTOKEN="muy-secreto"\n');
+  const conEnv = await qach(dir, ['run', 'alta cliente', '--target', 'local', '--env', 'int', '--dry-run']);
+  assert.equal(conEnv.codigo, EXIT.OK, texto(conEnv));
+  assert.match(texto(conEnv), /ambiente int \(API_URL, TOKEN; valores ocultos\)/);
+  assert.doesNotMatch(texto(conEnv), /muy-secreto|int\.example/);
+  const id = /Plan (p-[0-9a-f]+)/.exec(texto(conEnv))[1];
+  const lanz = await qach(dir, ['run', '--plan', id], { env: envBase() });
+  assert.equal(lanz.codigo, EXIT.OK, texto(lanz));
+  const lote = await esperarFinLote(dir);
+  const [corrida] = corridas(dir, lote.id);
+  assert.equal(corrida.env.TOKEN, 'muy-secreto');
+  assert.equal(corrida.ambiente, 'int');
+  assert.match(texto(await qach(dir, ['report'])), /\(local · app 1\.0\.0 · ambiente int · /);
+
+  // Un escenario por texto y una fila de Examples, sin leer el feature desde el agente.
+  const esc = await qach(dir, ['run', 'alta cliente', '--target', 'local', '--scenario', 'datos validos', '--dry-run']);
+  assert.match(texto(esc), /alta\.feature:8 → local .* · 1 escenario\b/);
+  const fila = await qach(dir, ['run', 'alta cliente', '--target', 'local', '--row', '2', '--dry-run']);
+  assert.match(texto(fila), /alta\.feature:20 → local/);
+  assert.match(texto(fila), /Corro "Alta con plazo de 60 días"/);
+  const porValor = await qach(dir, ['run', 'alta cliente', '--target', 'local', '--scenario', 'plazo de 90', '--dry-run']);
+  assert.match(texto(porValor), /alta\.feature:21 → local/);
+  const varios = await qach(dir, ['run', 'alta cliente', '--target', 'local', '--scenario', 'alta', '--dry-run']);
+  assert.equal(varios.codigo, EXIT.PREGUNTAR);
+  assert.match(texto(varios), /1\. Alta exitosa con datos válidos \(línea 8\)/);
 });
 
 test('corridas apiladas: mismo lote, 2 en paralelo en BrowserStack y el resto en cola', async () => {
   const { dir, marcas, notif } = await preparar();
-  const env = envBase({ FALSO_MS: '700', FALSO_MARCAS: marcas, QACH_NOTIF_ARCHIVO: notif, FALSO_REINTENTO: 'plazo de 60' });
+  const env = envBase({ FALSO_MS: '700', FALSO_MARCAS: marcas, QACH_NOTIF_ARCHIVO: notif, FALSO_REINTENTO: 'plazo de 60', FALSO_ARCHIVO_REINTENTO: '1' });
   await planYLanzar(dir, 'alta cliente', 'bs', env);
   await planYLanzar(dir, 'transferencia', 'bs', env);
   const tercera = await planYLanzar(dir, 'test/features/clientes/alta.feature', 'bs', env);
@@ -104,7 +178,10 @@ test('corridas apiladas: mismo lote, 2 en paralelo en BrowserStack y el resto en
   assert.ok(cs.every((c) => c.app && !c.build.includes(c.app)), JSON.stringify(cs.map((c) => [c.build, c.app])));
   // Reintentos y build en el reporte
   const rep = await qach(dir, ['report', '--all']);
-  assert.match(texto(rep), /↻ Alta con plazo de 60 días · failed → passed/);
+  assert.match(texto(rep), /↻ Alta con plazo de 60 días · failed → passed · antes: paso veo el resumen del plazo · element \("~boton"\) still not displayed/);
+  assert.match(texto(rep), /\(browserstack · app 1\.0\.0 · Teléfono de prueba · \d+s\): 4\/4 OK · 1 pasó al reintentar · build https:/);
+  assert.match(texto(rep), /⟳ El archivo se corrió 2 veces \(reintento del archivo completo\): 3 escenarios se repitieron sin cambios\./);
+  assert.doesNotMatch(texto(rep), /↻ Alta exitosa/);
   assert.match(texto(rep), /build https:\/\/automate\.browserstack\.com/);
   assert.match(texto(rep), /Usuarios OK: .*U-0001/);
   assert.equal(fs.readFileSync(notif, 'utf8').trim().split('\n').length, 4); // 3 corridas + lote

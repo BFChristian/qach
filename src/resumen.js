@@ -18,9 +18,22 @@ export async function cargarHookUsuarios(repo) {
   }
 }
 
+// Link del build de BrowserStack: el del dashboard de Automate o App Automate y, si no está, el de Test Reporting (automation u observability).
 export function extraerBuildUrl(log) {
-  const urls = [...String(log ?? '').matchAll(/https:\/\/(?:app-)?automate\.browserstack\.com\/[^\s'"<>)\]]+/g)].map((m) => m[0]);
-  return urls.find((u) => /builds?\//.test(u)) ?? urls[0] ?? null;
+  const urls = [...String(log ?? '').matchAll(/https:\/\/(?:app-automate|automate|automation|observability)\.browserstack\.com\/[^\s'"<>)\]]+/g)].map((m) => m[0]);
+  const dashboard = (u) => /^https:\/\/(app-)?automate\./.test(u);
+  const builds = urls.filter((u) => /\/builds?\//.test(u));
+  return builds.find(dashboard) ?? builds[0] ?? urls.find(dashboard) ?? null;
+}
+
+// Reintentos: los que pasaron recién al reintentar y los que se repitieron sin cambios (se reintentó el archivo entero).
+export function reintentos(escenarios = []) {
+  const multiples = escenarios.filter((e) => (e.intentos?.length ?? 0) > 1);
+  return {
+    recuperados: multiples.filter((e) => e.estado === 'passed' && e.intentos.some((i) => i !== 'passed')),
+    repetidos: multiples.filter((e) => e.intentos.every((i) => i === 'passed')),
+    vueltas: Math.max(1, ...escenarios.map((e) => e.intentos?.length ?? 1)),
+  };
 }
 
 const primeraLinea = (s) =>
@@ -37,6 +50,8 @@ export async function resumirResultados(repo, { dirAllure, corrida, desde = 0, l
     const falla = esFalla(e.estado);
     const ultimo = e.intentos.at(-1);
     const { causa } = falla ? clasificarCausa(`${e.mensaje}\n${ultimo?.traza ?? ''}`, repo.config.causas) : { causa: null };
+    // Si pasó al reintentar: por qué falló antes.
+    const previa = falla ? null : e.intentos.slice(0, -1).find((i) => esFalla(i.estado));
     let usuario = null;
     if (e.estado === 'passed' && hook) {
       try {
@@ -58,6 +73,7 @@ export async function resumirResultados(repo, { dirAllure, corrida, desde = 0, l
       intentos: e.intentos.map((i) => i.estado),
       mensaje: falla ? primeraLinea(e.mensaje).slice(0, 300) : '',
       paso: falla ? ultimo?.paso ?? null : null,
+      reintento: previa ? { estado: previa.estado, paso: previa.paso ?? null, mensaje: primeraLinea(previa.mensaje).slice(0, 200) } : null,
       causa,
       firma: falla ? firmaFalla(e.mensaje, causa) : null,
       usuario: usuario ? String(usuario) : null,
@@ -71,7 +87,7 @@ export async function resumirResultados(repo, { dirAllure, corrida, desde = 0, l
     total: out.length,
     ok: out.filter((e) => e.estado === 'passed').length,
     fallidos: fallidos.length,
-    conReintento: out.filter((e) => e.intentos.length > 1).length,
+    conReintento: reintentos(out).recuperados.length,
     escenarios: out,
     buildUrl: extraerBuildUrl(log),
     firmas: [...new Set(fallidos.map((e) => e.firma))].sort(),
@@ -87,7 +103,7 @@ export async function resumirCorrida(repo, run, dirRun) {
     log,
   });
   // build: en las corridas de qach es una etiqueta interna; en las importadas, el nombre que pasó el usuario.
-  return { run: run.id, lote: run.lote, feature: run.feature, target: run.target, app: run.app, build: run.build, importada: Boolean(run.importada), inicio: run.inicio, fin: run.fin, codigoSalida: run.codigoSalida, ...base };
+  return { run: run.id, lote: run.lote, feature: run.feature, target: run.target, app: run.app, appNombre: run.appNombre ?? null, ambiente: run.ambiente ?? null, build: run.build, importada: Boolean(run.importada), inicio: run.inicio, fin: run.fin, codigoSalida: run.codigoSalida, ...base };
 }
 
 export function estadoFinal(resumen, codigo, cancelada, error) {

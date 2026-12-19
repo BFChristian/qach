@@ -96,19 +96,71 @@ export function parsearFeature(texto, ruta = '') {
   return feature;
 }
 
-// Expande un escenario a sus variantes concretas (un Outline da una por fila de Examples).
+// Expande un escenario a sus variantes concretas (un Outline da una por fila de Examples, con los tags de su Examples).
 export function variantes(escenario) {
-  if (escenario.tipo !== 'outline') return [{ nombre: escenario.nombre, valores: {}, pasos: escenario.pasos }];
+  if (escenario.tipo !== 'outline') return [{ nombre: escenario.nombre, valores: {}, linea: escenario.linea, tags: [], pasos: escenario.pasos }];
   const out = [];
   for (const ej of escenario.ejemplos) {
     for (const fila of ej.filas) {
       const valores = Object.fromEntries((ej.cabecera ?? []).map((c, i) => [c, fila.valores[i] ?? '']));
       const sust = (t) => t.replace(/<([^<>]+)>/g, (mm, k) => (k in valores ? valores[k] : mm));
-      out.push({ nombre: sust(escenario.nombre), valores, linea: fila.linea, pasos: escenario.pasos.map((p) => ({ ...p, texto: sust(p.texto) })) });
+      out.push({ nombre: sust(escenario.nombre), valores, linea: fila.linea, tags: ej.tags ?? [], pasos: escenario.pasos.map((p) => ({ ...p, texto: sust(p.texto) })) });
     }
   }
-  return out.length ? out : [{ nombre: escenario.nombre, valores: {}, pasos: escenario.pasos }];
+  return out.length ? out : [{ nombre: escenario.nombre, valores: {}, linea: escenario.linea, tags: [], pasos: escenario.pasos }];
 }
+
+// Cada ejecución concreta de un feature (escenario o fila de Examples) con su línea y todos sus tags.
+export function unidades(feature) {
+  return feature.escenarios.flatMap((e) => variantes(e).map((v) => ({ escenario: e, nombre: v.nombre, linea: v.linea, tags: [...feature.tags, ...e.tags, ...v.tags] })));
+}
+
+// Evalúa una expresión de tags de Cucumber (not, and, or y paréntesis). null si no se puede interpretar.
+export function evaluarTags(expr, tags) {
+  if (!expr || !String(expr).trim()) return true;
+  const toks = String(expr).match(/\(|\)|[^\s()]+/g) ?? [];
+  const hay = new Set(tags);
+  let i = 0;
+  const primario = () => {
+    const t = toks[i++];
+    if (t === undefined) throw new Error('expresión incompleta');
+    if (t.toLowerCase() === 'not') return !primario();
+    if (t === '(') {
+      const v = o();
+      if (toks[i++] !== ')') throw new Error('falta )');
+      return v;
+    }
+    if (t.startsWith('@')) return hay.has(t);
+    throw new Error(`token ${t}`);
+  };
+  const y = () => {
+    let v = primario();
+    while (toks[i]?.toLowerCase() === 'and') {
+      i++;
+      const d = primario();
+      v = v && d;
+    }
+    return v;
+  };
+  const o = () => {
+    let v = y();
+    while (toks[i]?.toLowerCase() === 'or') {
+      i++;
+      const d = y();
+      v = v || d;
+    }
+    return v;
+  };
+  try {
+    const v = o();
+    return i === toks.length ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+// Tags del target y tags pedidos: se cumplen los dos.
+export const combinarTags = (base, pedido) => (base && pedido ? `(${base}) and (${pedido})` : base || pedido || null);
 
 // Regex que reconoce los nombres concretos generados a partir de un Outline.
 export function regexNombreOutline(nombre) {
